@@ -1,4 +1,5 @@
 const auth = require('./auth');
+const unread = require('./unread');
 
 /**
  * 自定义 TabBar 的状态同步工具。
@@ -24,6 +25,8 @@ function sync(page, selected) {
 
 // 退出登录后调用：清空各页面的登录态，并刷新所有 TabBar
 function syncLogout() {
+    // 退出登录：断开 WS 并清空所有未读标记
+    unread.reset();
     const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
     pages.forEach(function (page) {
         if (!page || typeof page.setData !== 'function') return;

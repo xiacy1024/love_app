@@ -9,7 +9,8 @@ const ENDPOINTS = {
     upload: '/upload_image',
     like: '/get_like_list',
     chatHistory: '/get_chat_history',
-    sendMessage: '/send_message'
+    sendMessage: '/send_message',
+    setRead: '/set_read'
 };
 
 function requestJson(path, method, data) {
@@ -59,6 +60,14 @@ module.exports = {
             sender_id: senderId,
             receiver_id: receiverId,
             content: content
+        });
+    },
+
+    // 标记来自某人的消息为已读：POST {sender_id, receiver_id}
+    setRead: function (senderId, receiverId) {
+        return requestJson(ENDPOINTS.setRead, 'POST', {
+            sender_id: senderId,
+            receiver_id: receiverId
         });
     },
 

@@ -4,6 +4,7 @@ const api = require('../../utils/api');
 const auth = require('../../utils/auth');
 const loginBehavior = require('../../utils/login-behavior');
 const tabBar = require('../../utils/tab-bar');
+const unread = require('../../utils/unread');
 
 const AVATAR_COLORS = ['#e05a73', '#6c8cd5', '#4aa58c', '#d99a4e', '#9674c4', '#d46a6a'];
 
@@ -17,6 +18,12 @@ function formatChatTime(value) {
     const parts = value.split(' ');
     const time = parts.length > 1 ? parts[1] : parts[0];
     return time ? time.slice(0, 5) : '';
+}
+
+// scroll-view 定位锚点，用于打开对话时滚动到最后一条（最新）消息
+function lastAnchor(list) {
+    if (!list || !list.length) return '';
+    return list[list.length - 1].anchor || '';
 }
 
 function formatListTime(value) {
@@ -38,6 +45,7 @@ function decorateChatItem(raw, selfId, peer) {
     const image = who.image_url;
     return Object.assign({}, raw, {
         isSelf: isSelf,
+        anchor: 'msg-' + String(raw.id || ''),
         contentText: raw.content || raw.chat || raw.message || '',
         timeText: formatChatTime(raw.create_time),
         avatarUrl: image ? IMAGE_BASE_URL + image : '',
@@ -82,6 +90,14 @@ function buildSessions(list, selfId, peerMap) {
     });
 }
 
+// 给会话附加未读标记（未读集合的 key 即对话对象 id）
+function applySessionUnread(sessions, unreadMap) {
+    return (sessions || []).map(function (item) {
+        const flag = !!unreadMap[String(item.id)];
+        return item.unread === flag ? item : Object.assign({}, item, { unread: flag });
+    });
+}
+
 const pageOptions = {
     data: {
         loggedIn: false,
@@ -90,7 +106,30 @@ const pageOptions = {
         sessions: [],
         detailOpen: false,
         detailUser: null,
-        detailHistory: []
+        detailHistory: [],
+        detailScrollTo: '',  // scroll-view 定位到最后一条消息
+        unreadMap: {}       // 未读会话：{ 对方id: true }
+    },
+
+    onLoad: function () {
+        const self = this;
+        this._unsubUnread = unread.subscribe(function (payload) {
+            self.setData({
+                unreadMap: payload.unread,
+                sessions: applySessionUnread(self.data.sessions || [], payload.unread)
+            });
+            // 收到实时新消息时刷新会话列表的最新预览与时间
+            if (payload.reason === 'message' && self.data.loggedIn) {
+                self.loadSessions(true);
+            }
+        });
+    },
+
+    onUnload: function () {
+        if (this._unsubUnread) {
+            this._unsubUnread();
+            this._unsubUnread = null;
+        }
     },
 
     onShow: function () {
@@ -114,7 +153,7 @@ const pageOptions = {
 
     noop: function () {},
 
-    loadSessions: function () {
+    loadSessions: function (silent) {
         const self = this;
         const profile = wx.getStorageSync(PROFILE_KEY) || {};
         const userId = profile.user_id;
@@ -122,21 +161,24 @@ const pageOptions = {
             this.setData({ viewState: 'error' });
             return;
         }
-        this.setData({ viewState: 'loading' });
+        if (!silent) this.setData({ viewState: 'loading' });
         api.getChatHistory(userId).then(function (history) {
             const list = Array.isArray(history) ? history : (history && Array.isArray(history.data) ? history.data : []);
             self._allMessages = list;
+            // 用历史消息同步未读集合（WS 先到的消息也会被合并）
+            unread.syncFromHistory(list, userId);
+            const unreadMap = unread.getUnreadMap();
             // 喜欢列表仅用于补充对方头像/姓名，失败时退回用 id 占位
             return api.getLikes(userId).then(function (likes) {
                 const likeList = Array.isArray(likes) ? likes : (likes && Array.isArray(likes.data) ? likes.data : []);
                 const peerMap = {};
                 likeList.forEach(function (user) { peerMap[String(user.id)] = user; });
                 self._peerMap = peerMap;
-                const sessions = buildSessions(list, userId, peerMap);
+                const sessions = applySessionUnread(buildSessions(list, userId, peerMap), unreadMap);
                 self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
             }).catch(function () {
                 self._peerMap = {};
-                const sessions = buildSessions(list, userId, {});
+                const sessions = applySessionUnread(buildSessions(list, userId, {}), unreadMap);
                 self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
             });
         }).catch(function () {
@@ -162,11 +204,18 @@ const pageOptions = {
         }).map(function (item) {
             return decorateChatItem(item, selfId, peer);
         });
-        this.setData({ detailOpen: true, detailUser: peer, detailHistory: messages });
+        this.setData({
+            detailOpen: true,
+            detailUser: peer,
+            detailHistory: messages,
+            detailScrollTo: lastAnchor(messages)
+        });
+        // 打开会话即视为已读：通知后端并清除会话/Tab 上的红点
+        unread.markRead(peerId, selfId).catch(function () {});
     },
 
     closeDetail: function () {
-        this.setData({ detailOpen: false, detailUser: null, detailHistory: [] });
+        this.setData({ detailOpen: false, detailUser: null, detailHistory: [], detailScrollTo: '' });
     }
 };
 

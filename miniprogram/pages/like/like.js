@@ -4,6 +4,7 @@ const api = require('../../utils/api');
 const auth = require('../../utils/auth');
 const loginBehavior = require('../../utils/login-behavior');
 const tabBar = require('../../utils/tab-bar');
+const unread = require('../../utils/unread');
 
 const EDUCATION_TEXT = {
     1: '高中及以下',
@@ -37,6 +38,12 @@ function formatChatTime(value) {
     return time ? time.slice(0, 5) : '';
 }
 
+// scroll-view 定位锚点，用于打开对话时滚动到最后一条（最新）消息
+function lastAnchor(list) {
+    if (!list || !list.length) return '';
+    return list[list.length - 1].anchor || '';
+}
+
 // 聊天记录加工：分左右、带头像与颜色、按时间展示
 function decorateChatItem(raw, selfId, peer) {
     const senderId = Number(raw.sender_id);
@@ -46,11 +53,20 @@ function decorateChatItem(raw, selfId, peer) {
     const image = who.image_url;
     return Object.assign({}, raw, {
         isSelf: isSelf,
+        anchor: 'msg-' + String(raw.id || ''),
         contentText: raw.content || raw.chat || raw.message || '',
         timeText: formatChatTime(raw.create_time),
         avatarUrl: image ? IMAGE_BASE_URL + image : '',
         avatarInitial: (who.name || (isSelf ? '我' : '?')).slice(0, 1),
         avatarColor: avatarColor(whoId)
+    });
+}
+
+// 给卡片附加未读标记（未读集合的 key 为发送者 id，即对方 id）
+function applyUnread(list, unreadMap) {
+    return (list || []).map(function (item) {
+        const flag = !!unreadMap[String(item.id)];
+        return item.unread === flag ? item : Object.assign({}, item, { unread: flag });
     });
 }
 
@@ -118,7 +134,27 @@ const pageOptions = {
         chatUser: null,         // 当前对话对象
         chatHistory: [],
         chatLoading: false,
-        chatInput: ''           // 对话输入框内容
+        chatInput: '',          // 对话输入框内容
+        chatScrollTo: '',       // scroll-view 定位到最后一条消息
+        unreadMap: {}           // 未读会话：{ 对方id: true }
+    },
+
+    onLoad: function () {
+        const self = this;
+        // 订阅全局未读状态：WS 新消息 / 其它页面标记已读都会同步到这里
+        this._unsubUnread = unread.subscribe(function (payload) {
+            self.setData({
+                unreadMap: payload.unread,
+                list: applyUnread(self.data.list || [], payload.unread)
+            });
+        });
+    },
+
+    onUnload: function () {
+        if (this._unsubUnread) {
+            this._unsubUnread();
+            this._unsubUnread = null;
+        }
     },
 
     onShow: function () {
@@ -154,7 +190,17 @@ const pageOptions = {
         this.setData({ viewState: 'loading' });
         api.getLikes(userId).then(function (list) {
             const rawList = Array.isArray(list) ? list : (list && Array.isArray(list.data) ? list.data : []);
-            const decorated = rawList.map(decorate);
+            // 用聊天历史同步未读集合（含 WS 先到的消息）
+            return api.getChatHistory(userId).then(function (history) {
+                const historyList = Array.isArray(history) ? history : (history && Array.isArray(history.data) ? history.data : []);
+                unread.syncFromHistory(historyList, userId);
+                return rawList;
+            }).catch(function () {
+                // 历史拉取失败时保留当前未读状态，不影响列表展示
+                return rawList;
+            });
+        }).then(function (rawList) {
+            const decorated = applyUnread(rawList.map(decorate), unread.getUnreadMap());
             if (!decorated.length) {
                 self.setData({ viewState: 'empty', list: [] });
                 return;
@@ -189,15 +235,19 @@ const pageOptions = {
             chatHistory: [],
             chatLoading: true,
             chatInput: '',
+            chatScrollTo: '',
             activeId: null
         });
         this.loadChatHistory(user.id, true);
+        // 打开对话即视为已读：通知后端并清除卡片/Tab 上的红点
+        const profile = wx.getStorageSync(PROFILE_KEY) || {};
+        unread.markRead(user.id, profile.user_id).catch(function () {});
     },
 
     closeChat: function () {
         this._chatTargetId = null;
         this._pendingMessages = [];
-        this.setData({ chatOpen: false, chatUser: null, chatHistory: [], chatInput: '' });
+        this.setData({ chatOpen: false, chatUser: null, chatHistory: [], chatInput: '', chatScrollTo: '' });
     },
 
     onChatInput: function (event) {
@@ -220,7 +270,8 @@ const pageOptions = {
         this._pendingMessages.push(message);
         this.setData({
             chatHistory: mergePending(this.data.chatHistory, [message]),
-            chatInput: ''
+            chatInput: '',
+            chatScrollTo: message.anchor
         });
         api.sendMessage(profile.user_id, this.data.chatUser.id, text).then(function () {
             // 发送成功：清掉 pending 里该条，让轮询拉回服务端真实记录（带 id/时间）
@@ -250,10 +301,10 @@ const pageOptions = {
             });
             list = mergePending(list, self._pendingMessages || []);
             if (sameHistory(list, self.data.chatHistory)) {
-                self.setData({ chatLoading: false });
+                self.setData({ chatLoading: false, chatScrollTo: lastAnchor(list) });
                 return;
             }
-            self.setData({ chatHistory: list, chatLoading: false });
+            self.setData({ chatHistory: list, chatLoading: false, chatScrollTo: lastAnchor(list) });
         }).catch(function () {
             // 轮询失败不清空已有历史，仅首次加载显示空态
             if (showLoading) self.setData({ chatHistory: [], chatLoading: false });

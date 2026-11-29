@@ -94,6 +94,19 @@
 
 .tab-3.tab-active .tab-icon { background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABpElEQVR42u3azY2DMBQEYEpwCS6BElwC55xSAtI24A5SQkpwCS6BEpwOKIEFyUiraDcbYPwz5B1GiiIu8wWI/aB5XL6aT04jAAIgAAIgAAIgAAKQKWpOP8fPGedMMWP8ro/HnBKgfyr9V8Z47GkAll/UvVH8OS7H2ZADwO8ov8azA9gD5ddYVgANKL9GMwLcgAA3RoAABAhsAApYfo1iAjAJAIwAEAG0CQBatpsgGoDuX8AByztGAFP79Z9jKewB5T3zXkC/uQV+tTXW7LvBdifCmOrOX2IgshQZNpQfcpQvMRK7/gMxxGNOPxRdrusu7vVt/KwfF5kKC4AACIAAnALAxCUsMhTzAAUehv42HFW1AuiNq729GZBrhtLr/SObpLYWgNzloQiIaz4UKP/zeYEqCeALlocMTEo/+ETF5gZoKyp/aGzOfOpDLoW9Q42p0lxzAISKAUJqgK7i8mu6lACOAMClAtAE5Te/UrP1PT8WgD4FgCcC8CkAJrJAAQwhgEECWEIAiwS4EwLckQCeEMAjAQIhQEACTKQRAAEQAAEQgFf5Br0Ogmt75Z/9AAAAAElFTkSuQmCC"); }
 
+.tab-badge {
+    position: absolute;
+    top: 14rpx;
+    left: 50%;
+    margin-left: 14rpx;
+    width: 18rpx;
+    height: 18rpx;
+    border: 3rpx solid #ffffff;
+    border-radius: 50%;
+    background: #e05a73;
+    box-shadow: 0 2rpx 8rpx rgba(224, 90, 115, 0.4);
+}
+
 .tab-label {
     color: #9aa0a8;
     font-size: 22rpx;

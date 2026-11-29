@@ -41,10 +41,12 @@
                     </view>
                 </view>
 
+                <view wx:if="{{item.unread}}" class="card-unread-dot"></view>
+
                 <text class="card-name">{{item.name || '匿名'}}</text>
                 <text class="card-gender {{item.gender === 1 ? 'gender-male' : 'gender-female'}}">{{item.genderText}}</text>
 
-                <view class="chat-btn" data-id="{{item.id}}" catchtap="openChat">发起对话</view>
+                <view class="chat-btn {{item.unread ? 'chat-btn-unread' : ''}}" data-id="{{item.id}}" catchtap="openChat">{{item.unread ? '查看新消息' : '发起对话'}}</view>
 
                 <!-- 点按 / 长按卡片时浮层展示完整资料 -->
                 <view wx:if="{{activeId === item.id}}" class="detail-pop" catchtap="onCardLeave">
@@ -83,8 +85,8 @@
 
             <view wx:if="{{chatLoading}}" class="chat-loading">加载中…</view>
             <view wx:elif="{{chatHistory.length === 0}}" class="chat-empty">暂无历史对话，打个招呼吧</view>
-            <view wx:else class="chat-list">
-                <view class="chat-item {{item.isSelf ? 'chat-self' : 'chat-other'}}" wx:for="{{chatHistory}}" wx:key="id">
+            <scroll-view wx:else scroll-y class="chat-list" scroll-into-view="{{chatScrollTo}}">
+                <view id="{{item.anchor}}" class="chat-item {{item.isSelf ? 'chat-self' : 'chat-other'}}" wx:for="{{chatHistory}}" wx:key="id">
                     <view wx:if="{{!item.isSelf}}" class="chat-avatar" style="background: {{item.avatarColor}}">
                         <image wx:if="{{item.avatarUrl}}" class="chat-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
                         <text wx:else class="chat-avatar-text">{{item.avatarInitial}}</text>
@@ -98,7 +100,7 @@
                         <text wx:else class="chat-avatar-text">{{item.avatarInitial}}</text>
                     </view>
                 </view>
-            </view>
+            </scroll-view>
 
             <view class="chat-input-row">
                 <input

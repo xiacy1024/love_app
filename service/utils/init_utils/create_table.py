@@ -60,7 +60,8 @@ create_chat_sql = """
         sender_id     INTEGER NOT NULL,
         receiver_id   INTEGER NOT NULL,
         content       TEXT NOT NULL, -- 1 赞  0 不喜欢
-        create_time   TEXT DEFAULT (datetime('now', 'localtime'))
+        create_time   TEXT DEFAULT (datetime('now', 'localtime')),
+        read          INTEGER default 0
     )
 """
 

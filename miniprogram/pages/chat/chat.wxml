@@ -27,13 +27,16 @@
 
         <view wx:elif="{{viewState === 'ready'}}" class="session-list">
             <view class="session-item" wx:for="{{sessions}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
-                <view class="session-avatar" style="background: {{item.avatarColor}}">
-                    <image wx:if="{{item.avatarUrl}}" class="session-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-                    <text wx:else class="session-avatar-text">{{item.avatarInitial}}</text>
+                <view class="session-avatar-wrap">
+                    <view class="session-avatar" style="background: {{item.avatarColor}}">
+                        <image wx:if="{{item.avatarUrl}}" class="session-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+                        <text wx:else class="session-avatar-text">{{item.avatarInitial}}</text>
+                    </view>
+                    <view wx:if="{{item.unread}}" class="session-unread-dot"></view>
                 </view>
                 <view class="session-body">
                     <view class="session-row">
-                        <text class="session-name">{{item.name}}</text>
+                        <text class="session-name {{item.unread ? 'session-name-unread' : ''}}">{{item.name}}</text>
                         <text class="session-time">{{item.timeText}}</text>
                     </view>
                     <text class="session-preview">{{item.preview || '暂无消息'}}</text>
@@ -58,8 +61,8 @@
             </view>
 
             <view wx:if="{{detailHistory.length === 0}}" class="chat-empty">暂无历史对话</view>
-            <view wx:else class="chat-list">
-                <view class="chat-item {{item.isSelf ? 'chat-self' : 'chat-other'}}" wx:for="{{detailHistory}}" wx:key="id">
+            <scroll-view wx:else scroll-y class="chat-list" scroll-into-view="{{detailScrollTo}}">
+                <view id="{{item.anchor}}" class="chat-item {{item.isSelf ? 'chat-self' : 'chat-other'}}" wx:for="{{detailHistory}}" wx:key="id">
                     <view wx:if="{{!item.isSelf}}" class="chat-avatar" style="background: {{item.avatarColor}}">
                         <image wx:if="{{item.avatarUrl}}" class="chat-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
                         <text wx:else class="chat-avatar-text">{{item.avatarInitial}}</text>
@@ -73,7 +76,7 @@
                         <text wx:else class="chat-avatar-text">{{item.avatarInitial}}</text>
                     </view>
                 </view>
-            </view>
+            </scroll-view>
         </view>
     </view>
 </view>

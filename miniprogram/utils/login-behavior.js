@@ -1,5 +1,6 @@
 const auth = require('./auth');
 const tabBar = require('./tab-bar');
+const unread = require('./unread');
 
 /**
  * 公共登录行为：recommend / profile 两个页面共用。
@@ -13,6 +14,8 @@ const loginBehavior = {
             const userId = loginResult && loginResult.user_id;
             self.setData({ showLogin: false, loggedIn: true, userId: userId });
             tabBar.sync(self);
+            // 登录成功后订阅该用户的实时消息
+            unread.connect(userId);
             wx.showToast({ title: '登录成功', icon: 'success' });
             if (typeof self.afterLogin === 'function') {
                 self.afterLogin();

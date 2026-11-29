@@ -1,10 +1,12 @@
 const auth = require('../utils/auth');
 const tabBar = require('../utils/tab-bar');
+const unread = require('../utils/unread');
 
 Component({
     data: {
         selected: 0,
         loggedIn: false,
+        hasUnread: false,   // 心动 / 消息 标签红点
         list: [
             { pagePath: '/pages/recommend/recommend', text: '遇见' },
             { pagePath: '/pages/like/like', text: '心动' },
@@ -15,7 +17,18 @@ Component({
 
     lifetimes: {
         attached: function () {
+            const self = this;
             this.setData({ loggedIn: auth.isLoggedIn() });
+            // 订阅全局未读状态，心动与消息标签同步显示红点
+            this._unsubUnread = unread.subscribe(function (payload) {
+                self.setData({ hasUnread: !!(auth.isLoggedIn() && payload.hasUnread) });
+            });
+        },
+        detached: function () {
+            if (this._unsubUnread) {
+                this._unsubUnread();
+                this._unsubUnread = null;
+            }
         }
     },
 

@@ -7,6 +7,7 @@
     <view class="tab-items">
         <view wx:for="{{list}}" wx:key="pagePath" class="tab-item tab-{{index}} {{selected === index ? 'tab-active' : ''}}" data-path="{{item.pagePath}}" bindtap="onTabTap">
             <view class="tab-icon"></view>
+            <view wx:if="{{hasUnread && index > 0 && index < 3}}" class="tab-badge"></view>
             <text class="tab-label">{{item.text}}</text>
         </view>
     </view>

@@ -22,6 +22,13 @@ def get_user_profile():
     result.sort(key= lambda item: item["recommend_score"], reverse=True)
     return jsonify(result)
 
+@app.route('/api/profile', methods=['GET'])
+def get_profile():
+    user_id = request.args.get('user_id', type=int)
+    rows = execute_sql("select * from user_profile where user_id = ? ", (user_id,))
+    result = [dict(row) for row in rows]
+    return jsonify(result)
+
 @app.route('/api/profile', methods=['POST'])
 def set_profile():
     body = request.get_json()
@@ -38,7 +45,7 @@ def set_profile():
             update_stmt_list.append("%s = %d" % (key, value))
 
     update_sql = f""" update user_profile set {", ".join(update_stmt_list)} where id = {user_id} """
-    print(update_sql)
+    # print(update_sql)
     execute_sql(update_sql)
     return jsonify({"result": "success"})
 
@@ -118,7 +125,7 @@ def get_user_chat_list():
     target_id = request.args.get('target_id', type=int)
     if target_id:
         rows = execute_sql("""
-        select * from user_chat_log 
+        select * from user_chat_log chat
         where (sender_id = ? and receiver_id = ?) 
         or (receiver_id = ? and sender_id = ?)
         order by create_time desc
@@ -136,9 +143,11 @@ def get_user_chat_list():
 @app.route('/api/send_message', methods=['POST'])
 def send_message():
     body = request.get_json()
+    print(body)
     sender_id = body.get("sender_id")
     receiver_id = body.get("receiver_id")
     content = body.get("content")
+    print(sender_id, receiver_id, content)
     if not content or not sender_id or not receiver_id:
         raise Exception("content or sender_id or receiver_id is required")
     insert_sql = f""" insert into user_chat_log(sender_id, receiver_id, content) values ({sender_id}, {receiver_id}, '{content}')"""
@@ -154,5 +163,14 @@ def send_message():
     redis_publish(base_utils.REDIS_CHAT_PREFIX + str(receiver_id), json.dumps(message, ensure_ascii=False))
     return jsonify(message)
 
+@app.route('/api/set_read', methods=['POST'])
+def set_read():
+    body = request.get_json()
+    sender_id = body.get("sender_id")
+    receiver_id = body.get("receiver_id")
+    update_sql = f""" update user_chat_log set read = 1 
+          where sender_id = {sender_id} and receiver_id = {receiver_id} and read != 1 """
+    execute_sql(update_sql)
+    return jsonify({"status": "success"})
 app.register_blueprint(wechat_bp)
 
