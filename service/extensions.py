@@ -9,6 +9,7 @@ import json
 import datetime
 
 from utils.redis_utils import redis_publish
+from utils.upload_utils import s3
 
 app = Flask(__name__)
 
@@ -17,15 +18,14 @@ def get_user_profile():
     gender = request.args.get('gender', type=int)
     if gender is None:
         return jsonify({"error": "gender is required"}), 400
-    rows = execute_sql("select * from user_profile where gender = ? and recommend_score>0", (gender,))
+    rows = execute_sql("select * from user_profile where gender = ? and recommend_score>0 order by recommend_score desc", (gender,))
     result = [dict(row) for row in rows]
-    result.sort(key= lambda item: item["recommend_score"], reverse=True)
     return jsonify(result)
 
 @app.route('/api/profile', methods=['GET'])
 def get_profile():
     user_id = request.args.get('user_id', type=int)
-    rows = execute_sql("select * from user_profile where user_id = ? ", (user_id,))
+    rows = execute_sql("select * from user_profile where id = ? ", (user_id,))
     result = [dict(row) for row in rows]
     return jsonify(result)
 
@@ -59,30 +59,7 @@ def upload_image():
     if f.mimetype not in ALLOWED:
         return jsonify(code=1, msg="不支持的类型"), 400
 
-
-    import boto3
-    from boto3.s3.transfer import TransferConfig
-    from botocore.config import Config
-    from botocore.exceptions import ClientError, BotoCoreError
-
-    s3 = boto3.client(
-        "s3",
-        endpoint_url = os.getenv("S3_ENDPOINT_URL"),
-        aws_access_key_id = os.getenv("AWS_ACCESS_KEY_ID", ""),
-        aws_secret_access_key = os.getenv("AWS_SECRET_ACCESS_KEY", ""),
-        region_name="us-east-1",  # SeaweedFS 不校验，但 boto3 必须有
-        config=Config(
-            signature_version="s3v4",
-            s3={"addressing_style": "path"},  # 自建必须用 path style
-            retries={"max_attempts": 3, "mode": "standard"},
-            connect_timeout=3,
-            read_timeout=10,
-            max_pool_connections=20
-        ),
-    )
-
     # s3.create_bucket(Bucket="pics")  # 已存在会抛错，自己 try/except
-
     import uuid
     file_name = uuid.uuid4().hex + ".jpg"
     s3.upload_fileobj(
@@ -149,7 +126,7 @@ def send_message():
     content = body.get("content")
     print(sender_id, receiver_id, content)
     if not content or not sender_id or not receiver_id:
-        raise Exception("content or sender_id or receiver_id is required")
+        return jsonify({"error": "content or sender_id or receiver_id is required"})
     insert_sql = f""" insert into user_chat_log(sender_id, receiver_id, content) values ({sender_id}, {receiver_id}, '{content}')"""
     insert_data_by_sql(insert_sql)
 
@@ -169,7 +146,7 @@ def set_read():
     sender_id = body.get("sender_id")
     receiver_id = body.get("receiver_id")
     update_sql = f""" update user_chat_log set read = 1 
-          where sender_id = {sender_id} and receiver_id = {receiver_id} and read != 1 """
+          where sender_id = {sender_id} and receiver_id = {receiver_id} and (read = 0 OR read IS NULL)) """
     execute_sql(update_sql)
     return jsonify({"status": "success"})
 app.register_blueprint(wechat_bp)

@@ -2,7 +2,7 @@ from flask import Flask, Blueprint
 from flask_sock import Sock
 # from extensions import sock
 
-ws_bp = Blueprint('ws', __name__)
+# ws_bp = Blueprint('ws', __name__)
 import redis
 import traceback
 from utils.redis_utils import get_redis
