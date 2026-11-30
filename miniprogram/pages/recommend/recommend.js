@@ -64,6 +64,7 @@ const pageOptions = {
         showGenderPicker: false,
         genderRequired: false,
         imageBaseUrl: IMAGE_BASE_URL,
+        currentTags: { personality: [], hobby: [] }
     },
 
     onLoad: function () {
@@ -123,8 +124,29 @@ const pageOptions = {
                 current: decorated[0],
                 progressText: '1 / ' + decorated.length
             });
+            self.loadTags(decorated[0].id);
         }).catch(function () {
             self.setData({ viewState: 'error' });
+        });
+    },
+
+    // 按当前候选人 id 拉取标签；token 防止快速切换时旧请求覆盖新结果
+    loadTags: function (userId) {
+        const self = this;
+        const token = (this._tagToken || 0) + 1;
+        this._tagToken = token;
+        this.setData({ currentTags: { personality: [], hobby: [] } });
+        api.getUserTags(userId).then(function (data) {
+            if (token !== self._tagToken) return;
+            const tags = data || {};
+            self.setData({
+                currentTags: {
+                    personality: Array.isArray(tags.personality) ? tags.personality : [],
+                    hobby: Array.isArray(tags.hobby) ? tags.hobby : []
+                }
+            });
+        }).catch(function () {
+            // 标签属附加信息，失败时保持空，不影响主流程
         });
     },
 
@@ -143,6 +165,7 @@ const pageOptions = {
             progressText: (next + 1) + ' / ' + list.length,
             switchClass: 'card-enter'
         }, function () {
+            self.loadTags(list[next].id);
             setTimeout(function () {
                 self.setData({ switchClass: '' });
             }, 280);

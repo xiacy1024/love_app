@@ -1,9 +1,8 @@
 
-from utils.init_utils.tag_list import personal_tag_list, hobby_tag_list, game_tag_list
-import pandas as pd
-
+import csv
 import random
 
+from base_utils import personal_tag_list, hobby_tag_list
 
 def calculate_bm25_score(tf, doc_len):
     k1 = 2
@@ -11,7 +10,6 @@ def calculate_bm25_score(tf, doc_len):
     return (k1+1) * 1.0 * tf / (k1 * (1-b + b * doc_len*1.0/6.0) + tf)
 
 def generate_tag_list(tag_list, tag_len=10, rng=None):
-    """从标签池随机取 0~tag_len 个；rng 由调用方传入以推进随机序列。"""
     if not tag_list:
         return []
     rng = rng or random
@@ -19,27 +17,44 @@ def generate_tag_list(tag_list, tag_len=10, rng=None):
     return rng.sample(tag_list, choose_len)
 
 
-def generate_user_tag_info(user_tag_path, user_count=4000, seed=42):
-    """生成用户标签 CSV。
+def _write_csv(path, columns, rows):
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
 
-    - 数据局部构造，避免模块级可变字典在多次调用间累积
-    - 单一 rng 贯穿整轮生成，保证不同用户抽到不同标签组合且结果可复现
+
+def generate_user_tag_info(personality_path, hobby_path, user_count=260, seed=42):
+    """生成两张用户标签宽表 CSV（列顺序严格按 base_utils 标签池）。
+
+    - user_tag_personality.csv: user_id, score, <性格标签列...>，每个用户一行，
+      score 用 bm_score（按选中性格标签数计算）写入，选中的标签列置 1，其余 0。
+    - user_tag_hobby.csv: user_id, <爱好标签列...>，选中的标签列置 1，其余 0。
+
+    单一 rng 贯穿整轮生成，保证不同用户抽到不同标签组合且结果可复现。
+    仅用标准库 csv，无需 pandas。
     """
     rng = random.Random(seed)
-    data_dic = {"user_id": [], "tag_type": [], "tag_name": []}
 
-    for idx in range(1, user_count + 1):
+    personality_columns = ["user_id", "score"] + list(personal_tag_list)
+    hobby_columns = ["user_id"] + list(hobby_tag_list)
+
+    personality_rows = []
+    hobby_rows = []
+    for uid in range(1, user_count + 1):
         personal_selected = generate_tag_list(personal_tag_list, 10, rng)
-        bm_score = calculate_bm25_score(1, len(personal_selected))
         hobby_selected = generate_tag_list(hobby_tag_list, 5, rng)
-        game_selected = generate_tag_list(game_tag_list, 5, rng)
-        personal_len = len(personal_selected)
-        hobby_len = len(hobby_selected)
-        game_len = len(game_selected)
-        data_dic["user_id"].extend([idx] * (personal_len + hobby_len + game_len))
-        data_dic["tag_type"].extend([1] * personal_len + [2] * hobby_len + [3] * game_len)
-        data_dic["tag_name"].extend(personal_selected + hobby_selected + game_selected)
+        bm_score = calculate_bm25_score(1, len(personal_selected))
 
-    data = pd.DataFrame(data_dic)
-    data.to_csv(user_tag_path, index=False, encoding="utf-8-sig", na_rep="")  # utf-8-sig：Excel 打开不乱码
+        p_row = {"user_id": uid, "score": round(bm_score, 6)}
+        for tag in personal_tag_list:
+            p_row[tag] = 1 if tag in personal_selected else 0
+        personality_rows.append(p_row)
 
+        h_row = {"user_id": uid}
+        for tag in hobby_tag_list:
+            h_row[tag] = 1 if tag in hobby_selected else 0
+        hobby_rows.append(h_row)
+
+    _write_csv(personality_path, personality_columns, personality_rows)
+    _write_csv(hobby_path, hobby_columns, hobby_rows)

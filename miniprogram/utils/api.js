@@ -10,7 +10,8 @@ const ENDPOINTS = {
     like: '/get_like_list',
     chatHistory: '/get_chat_history',
     sendMessage: '/send_message',
-    setRead: '/set_read'
+    setRead: '/set_read',
+    userTag: '/user_tag'
 };
 
 // 从本地读取 token，统一放进 Authorization header
@@ -135,6 +136,19 @@ module.exports = {
 
     sendReaction: function (payload) {
         return requestJson(ENDPOINTS.reaction, 'POST', payload);
+    },
+
+    // 按 user_id 查询性格/爱好标签；后端返回 { personality: [...], hobby: [...] }
+    getUserTags: function (userId) {
+        return requestJson(ENDPOINTS.userTag + '?user_id=' + userId, 'GET');
+    },
+
+    // 更新当前登录用户的标签：{ personality: [...], hobby: [...] }
+    saveUserTags: function (personality, hobby) {
+        return requestJson(ENDPOINTS.userTag, 'POST', {
+            personality: personality || [],
+            hobby: hobby || []
+        });
     },
 
     login: function (code) {

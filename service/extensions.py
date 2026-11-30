@@ -6,7 +6,8 @@ from werkzeug.exceptions import HTTPException
 from botocore.exceptions import ClientError, BotoCoreError
 
 import base_utils
-from utils.db_utils import execute_sql, insert_data_by_sql
+from base_utils import personal_tag_list, hobby_tag_list
+from utils.db_utils import execute_sql, insert_data_by_sql, get_conn
 from utils.response import ok, fail
 from wechat import wechat_bp
 import json
@@ -36,8 +37,13 @@ PUBLIC_PATHS = {'/api/wechat/login', '/api/get_user_profile'}
 
 @app.before_request
 def authenticate():
-    """除白名单外，所有 /api/ 接口校验 Bearer token，身份写入 g.current_user_id。"""
-    if request.path not in PUBLIC_PATHS and request.path.startswith('/api/'):
+    """除白名单外，所有 /api/ 接口校验 Bearer token，身份写入 g.current_user_id。
+    注意：/api/user_tag 的 GET 用于游客读取他人标签，可免登录；
+    但 POST 必须登录，因为要从 token 解析当前 user_id。"""
+    is_public = request.path in PUBLIC_PATHS or (
+        request.path == '/api/user_tag' and request.method == 'GET'
+    )
+    if not is_public and request.path.startswith('/api/'):
         header = request.headers.get('Authorization', '')
         token = header[7:].strip() if header.startswith('Bearer ') else ''
         if not token:
@@ -236,5 +242,92 @@ def set_read():
         (sender_id, receiver_id)
     )
     return ok()
+
+
+def _tag_names_from_row(row, columns, table_columns):
+    """把宽表行中值为 1 的列转成标签名列表。"""
+    if not row:
+        return []
+    tags = []
+    for col in columns:
+        # 列名来自 base_utils 白名单，可直接索引 sqlite3.Row
+        if col in table_columns and row[col] == 1:
+            tags.append(col)
+    return tags
+
+
+@app.route('/api/user_tag', methods=['GET'])
+def get_user_tag():
+    """按 user_id 查询性格/爱好标签，返回 {personality: [...], hobby: [...]}。"""
+    user_id = request.args.get('user_id', type=int)
+    if user_id is None:
+        return fail("user_id is required", 400, 400)
+
+    table_columns = {
+        'user_tag_personality': [r[1] for r in execute_sql("PRAGMA table_info(user_tag_personality)")],
+        'user_tag_hobby': [r[1] for r in execute_sql("PRAGMA table_info(user_tag_hobby)")],
+    }
+    p_rows = execute_sql("select * from user_tag_personality where user_id = ?", (user_id,))
+    h_rows = execute_sql("select * from user_tag_hobby where user_id = ?", (user_id,))
+    return ok({
+        "personality": _tag_names_from_row(p_rows[0] if p_rows else None,
+                                           personal_tag_list, table_columns['user_tag_personality']),
+        "hobby": _tag_names_from_row(h_rows[0] if h_rows else None,
+                                     hobby_tag_list, table_columns['user_tag_hobby']),
+        "score": p_rows[0]["score"] if p_rows else None,
+    })
+
+
+@app.route('/api/user_tag', methods=['POST'])
+def set_user_tag():
+    """更新当前登录用户的标签：先删旧行，再按白名单把选中标签列置 1。"""
+    body = request.get_json(silent=True) or {}
+    user_id = g.current_user_id
+    personality = body.get("personality", [])
+    hobby = body.get("hobby", [])
+    if not isinstance(personality, list) or not isinstance(hobby, list):
+        return fail("personality 和 hobby 必须是数组", 400, 400)
+
+    personality = [t for t in personality if t in personal_tag_list]
+    hobby = [t for t in hobby if t in hobby_tag_list]
+    # 数量上限：性格最多 10 个，爱好最多 8 个
+    if len(personality) > 10:
+        return fail("性格标签最多选择 10 个", 400, 400)
+    if len(hobby) > 8:
+        return fail("爱好标签最多选择 8 个", 400, 400)
+
+    conn = None
+    try:
+        conn = get_conn()
+        with conn:
+            conn.execute("delete from user_tag_personality where user_id = ?", (user_id,))
+            conn.execute("delete from user_tag_hobby where user_id = ?", (user_id,))
+            if personality:
+                # score 与初始化保持一致：按选中性格标签数计算 bm_score
+                from utils.init_utils.generate_tags import calculate_bm25_score
+                score = round(calculate_bm25_score(1, len(personality)), 6)
+                cols = ["user_id", "score"] + list(personality)
+                placeholders = ", ".join(["?"] * len(cols))
+                conn.execute(
+                    "insert into user_tag_personality (%s) values (%s)" % (", ".join('"' + c + '"' for c in cols), placeholders),
+                    [user_id, score] + [1] * len(personality)
+                )
+            if hobby:
+                cols = ["user_id"] + list(hobby)
+                placeholders = ", ".join(["?"] * len(cols))
+                conn.execute(
+                    "insert into user_tag_hobby (%s) values (%s)" % (", ".join('"' + c + '"' for c in cols), placeholders),
+                    [user_id] + [1] * len(hobby)
+                )
+    except Exception as error:
+        logger.error("保存用户标签失败: %s", error)
+        return fail("保存失败，请稍后重试", 500, 500)
+    finally:
+        if conn is not None:
+            conn.close()
+
+    return ok({"personality": personality, "hobby": hobby})
+
+
 app.register_blueprint(wechat_bp)
 

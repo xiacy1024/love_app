@@ -1,6 +1,8 @@
 {
   "navigationBarTitleText": "我的资料",
   "usingComponents": {
-    "login-sheet": "/components/login-sheet/login-sheet"
+    "login-sheet": "/components/login-sheet/login-sheet",
+    "tag-display": "/components/tag-display/tag-display",
+    "tag-editor": "/components/tag-editor/tag-editor"
   }
 }

@@ -294,7 +294,15 @@
     background: linear-gradient(155deg, #eef7f2 0%, #e3f1e9 100%);
 }
 
+.intro-divider {
+    height: 1rpx;
+    margin-top: 26rpx;
+    background: rgba(47, 130, 102, 0.12);
+}
+
 .intro-title {
+    display: block;
+    margin-top: 24rpx;
     color: #2f8266;
     font-size: 26rpx;
     font-weight: 600;

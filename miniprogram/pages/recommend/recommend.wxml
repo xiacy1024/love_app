@@ -93,6 +93,8 @@
                 </view>
 
                 <view class="intro-card">
+                    <tag-display personality="{{currentTags.personality}}" hobby="{{currentTags.hobby}}"></tag-display>
+                    <view class="intro-divider"></view>
                     <text class="intro-title">关于 TA</text>
                     <text class="intro-text">{{current.self_intro}}</text>
                 </view>

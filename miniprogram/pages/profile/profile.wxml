@@ -77,10 +77,22 @@
                 <input class="field-input" value="{{form.school}}" data-field="school" bindinput="onFieldInput" placeholder="学校名称" />
             </view>
 
-            <view class="intro-row">
-                <text class="field-label">自我介绍</text>
-                <textarea class="field-textarea" value="{{form.self_intro}}" data-field="self_intro" bindinput="onFieldInput" placeholder="说说你的爱好和期待" maxlength="200" auto-height></textarea>
+        </view>
+
+        <view class="intro-card">
+            <view class="intro-card-head">
+                <text class="intro-title">我的标签</text>
+                <view class="intro-edit-group">
+                    <text class="intro-edit" bindtap="openPersonalityEditor">编辑性格 ›</text>
+                    <text class="intro-edit" bindtap="openHobbyEditor">编辑爱好 ›</text>
+                </view>
             </view>
+            <tag-display personality="{{myTags.personality}}" hobby="{{myTags.hobby}}"></tag-display>
+
+            <view class="intro-divider"></view>
+
+            <text class="intro-title">自我介绍</text>
+            <textarea class="intro-input" value="{{form.self_intro}}" data-field="self_intro" bindinput="onFieldInput" placeholder="说说你的爱好和期待" maxlength="200" auto-height></textarea>
         </view>
 
         <view class="error-text" wx:if="{{errorText}}">{{errorText}}</view>
@@ -88,4 +100,16 @@
     </block>
 
     <login-sheet show="{{showLogin}}" bind:login="handleLogin" bind:close="closeLogin"></login-sheet>
+
+    <tag-editor id="tagEditorP" show="{{showPersonalityEditor}}" type="personality"
+        selected="{{myTags.personality}}"
+        bind:change="onTagChange"
+        bind:confirm="saveTags"
+        bind:close="closePersonalityEditor"></tag-editor>
+
+    <tag-editor id="tagEditorH" show="{{showHobbyEditor}}" type="hobby"
+        selected="{{myTags.hobby}}"
+        bind:change="onTagChange"
+        bind:confirm="saveTags"
+        bind:close="closeHobbyEditor"></tag-editor>
 </view>

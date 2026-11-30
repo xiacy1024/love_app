@@ -1,14 +1,15 @@
 
-import re
-
 from utils.db_utils import execute_sql, personal_tag_list, hobby_tag_list
+
+# 标签列名来自 base_utils 标签池，用白名单校验（含中文），防止拼接注入
+_TAG_WHITELIST = set(personal_tag_list) | set(hobby_tag_list)
 
 
 def _safe_column(name):
-    """ALTER TABLE 的列名不能参数化，只允许合法标识符，防止拼接注入。"""
-    if not isinstance(name, str) or not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', name):
+    """ALTER TABLE 列名不能参数化；限定必须是标签池内的列，并用双引号包裹。"""
+    if name not in _TAG_WHITELIST:
         raise ValueError("非法列名: %r" % name)
-    return name
+    return '"' + name + '"'
 
 create_user_sql = """
     CREATE TABLE IF NOT EXISTS user_profile(
