@@ -78,8 +78,17 @@
                         <image wx:if="{{item.avatarUrl}}" class="chat-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
                         <text wx:else class="chat-avatar-text">{{item.avatarInitial}}</text>
                     </view>
+                    
                 </view>
             </scroll-view>
+            <view class="chat-input-row">
+                <input
+                    class="chat-input" placeholder="说点什么…" value="{{chatInput}}"
+                    bindinput="onChatInput" bindconfirm="sendMessage"
+                    confirm-type="send" cursor-spacing="20" />
+                <view class="chat-send {{chatInput ? '' : 'chat-send-disabled'}}" catchtap="sendMessage">发送</view>
+            </view>
+            <text class="chat-tip">消息先显示在本地，发送接口对接后自动同步到服务端</text>
         </view>
     </view>
 </view>
