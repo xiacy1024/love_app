@@ -60,8 +60,11 @@
                 <text class="chat-close" catchtap="closeDetail">×</text>
             </view>
 
-            <view wx:if="{{detailHistory.length === 0}}" class="chat-empty">暂无历史对话</view>
-            <scroll-view wx:else scroll-y class="chat-list" scroll-into-view="{{detailScrollTo}}">
+            <view wx:if="{{chatLoading}}" class="chat-empty">加载中…</view>
+            <view wx:elif="{{detailHistory.length === 0}}" class="chat-empty">暂无历史对话</view>
+            <scroll-view wx:else scroll-y class="chat-list" scroll-into-view="{{detailScrollTo}}" bindscrolltoupper="loadEarlierDetail" upper-threshold="50">
+                <view wx:if="{{detailLoadingEarlier}}" class="chat-page-tip">加载更早消息…</view>
+                <view wx:elif="{{!detailHasMore && detailHistory.length}}" class="chat-page-tip">没有更早的消息了</view>
                 <view id="{{item.anchor}}" class="chat-item {{item.isSelf ? 'chat-self' : 'chat-other'}}" wx:for="{{detailHistory}}" wx:key="id">
                     <view wx:if="{{!item.isSelf}}" class="chat-avatar" style="background: {{item.avatarColor}}">
                         <image wx:if="{{item.avatarUrl}}" class="chat-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>

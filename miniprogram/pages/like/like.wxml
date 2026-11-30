@@ -85,7 +85,9 @@
 
             <view wx:if="{{chatLoading}}" class="chat-loading">加载中…</view>
             <view wx:elif="{{chatHistory.length === 0}}" class="chat-empty">暂无历史对话，打个招呼吧</view>
-            <scroll-view wx:else scroll-y class="chat-list" scroll-into-view="{{chatScrollTo}}">
+            <scroll-view wx:else scroll-y class="chat-list" scroll-into-view="{{chatScrollTo}}" bindscrolltoupper="loadEarlier" upper-threshold="50">
+                <view wx:if="{{chatLoadingEarlier}}" class="chat-page-tip">加载更早消息…</view>
+                <view wx:elif="{{!chatHasMore && chatHistory.length}}" class="chat-page-tip">没有更早的消息了</view>
                 <view id="{{item.anchor}}" class="chat-item {{item.isSelf ? 'chat-self' : 'chat-other'}}" wx:for="{{chatHistory}}" wx:key="id">
                     <view wx:if="{{!item.isSelf}}" class="chat-avatar" style="background: {{item.avatarColor}}">
                         <image wx:if="{{item.avatarUrl}}" class="chat-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>

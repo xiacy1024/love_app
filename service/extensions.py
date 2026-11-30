@@ -126,22 +126,47 @@ def get_user_like_list():
 def get_user_chat_list():
     user_id = g.current_user_id
     target_id = request.args.get('target_id', type=int)
+    limit = request.args.get('limit', type=int)
+    before_id = request.args.get('before_id', type=int)
+
+    # 兼容旧调用（会话列表、未读同步）：不传 limit 时仍返回全量裸数组
+    if not limit:
+        if target_id:
+            rows = execute_sql("""
+            select * from user_chat_log chat
+            where (sender_id = ? and receiver_id = ?)
+            or (receiver_id = ? and sender_id = ?)
+            order by create_time desc
+            """, (user_id, target_id, user_id, target_id))
+        else:
+            rows = execute_sql("""
+            select * from user_chat_log
+            where sender_id = ? or receiver_id = ?
+            order by create_time desc
+            """, (user_id, user_id))
+        return jsonify([dict(row) for row in rows])
+
+    # 分页模式：以自增 id 为游标向前翻（比 create_time 稳定，避免同秒多条丢失）
+    # 多取一条判断 has_more，倒序取出的结果反转成时间正序（旧→新）交给前端
+    page_size = min(max(limit, 1), 100)
+    sql = "select * from user_chat_log where "
+    params = []
     if target_id:
-        rows = execute_sql("""
-        select * from user_chat_log chat
-        where (sender_id = ? and receiver_id = ?) 
-        or (receiver_id = ? and sender_id = ?)
-        order by create_time desc
-        """, (user_id, target_id, user_id, target_id))
+        sql += "((sender_id = ? and receiver_id = ?) or (receiver_id = ? and sender_id = ?))"
+        params.extend([user_id, target_id, user_id, target_id])
     else:
-        rows = execute_sql("""
-        select * from user_chat_log 
-        where sender_id = ? or receiver_id = ?
-        order by create_time desc
-        """, (user_id, user_id))
-    result = [dict(row) for row in rows]
-    # result.sort(key= lambda item: item["recommend_score"], reverse=True)
-    return jsonify(result)
+        sql += "(sender_id = ? or receiver_id = ?)"
+        params.extend([user_id, user_id])
+    if before_id:
+        sql += " and id < ?"
+        params.append(before_id)
+    sql += " order by id desc limit ?"
+    params.append(page_size + 1)
+    rows = execute_sql(sql, tuple(params))
+    has_more = len(rows) > page_size
+    items = [dict(row) for row in rows[:page_size]]
+    items.reverse()
+    return jsonify({"list": items, "has_more": has_more})
 
 @app.route('/api/send_message', methods=['POST'])
 def send_message():

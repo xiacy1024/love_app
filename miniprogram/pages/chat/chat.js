@@ -20,10 +20,22 @@ function formatChatTime(value) {
     return time ? time.slice(0, 5) : '';
 }
 
+const CHAT_PAGE_SIZE = 20;   // 每次加载的消息条数
+
 // scroll-view 定位锚点，用于打开对话时滚动到最后一条（最新）消息
 function lastAnchor(list) {
     if (!list || !list.length) return '';
     return list[list.length - 1].anchor || '';
+}
+
+// 取列表中最早一条真实服务端消息的 id（跳过本地尚未确认的消息），作为向前翻页游标
+function firstRealId(list) {
+    if (!list || !list.length) return null;
+    for (let i = 0; i < list.length; i++) {
+        const id = list[i].id;
+        if (id !== undefined && id !== null && String(id).indexOf('local_') !== 0) return id;
+    }
+    return null;
 }
 
 function formatListTime(value) {
@@ -107,7 +119,10 @@ const pageOptions = {
         detailOpen: false,
         detailUser: null,
         detailHistory: [],
-        detailScrollTo: '',  // scroll-view 定位到最后一条消息
+        detailScrollTo: '',  // scroll-view 定位锚点
+        detailHasMore: true,
+        detailLoadingEarlier: false,
+        chatLoading: false,
         unreadMap: {}       // 未读会话：{ 对方id: true }
     },
 
@@ -194,28 +209,76 @@ const pageOptions = {
         const peerId = Number(event.currentTarget.dataset.id);
         const selfId = Number((wx.getStorageSync(PROFILE_KEY) || {}).user_id);
         const peer = (this._peerMap && this._peerMap[String(peerId)]) || { id: peerId };
-        const messages = (this._allMessages || []).filter(function (item) {
-            return (Number(item.sender_id) === selfId && Number(item.receiver_id) === peerId) ||
-                (Number(item.receiver_id) === selfId && Number(item.sender_id) === peerId);
-        }).slice().sort(function (a, b) {
-            const ta = String(a.create_time || '');
-            const tb = String(b.create_time || '');
-            return ta < tb ? -1 : (ta > tb ? 1 : 0);
-        }).map(function (item) {
-            return decorateChatItem(item, selfId, peer);
-        });
+        this._detailPeerId = peerId;
         this.setData({
             detailOpen: true,
             detailUser: peer,
-            detailHistory: messages,
-            detailScrollTo: lastAnchor(messages)
+            detailHistory: [],
+            detailScrollTo: '',
+            detailHasMore: true,
+            detailLoadingEarlier: false,
+            chatLoading: true
         });
+        this.loadDetailPage(null);
         // 打开会话即视为已读：通知后端并清除会话/Tab 上的红点
         unread.markRead(peerId, selfId).catch(function () {});
     },
 
     closeDetail: function () {
-        this.setData({ detailOpen: false, detailUser: null, detailHistory: [], detailScrollTo: '' });
+        this._detailPeerId = null;
+        this.setData({
+            detailOpen: false, detailUser: null, detailHistory: [], detailScrollTo: '',
+            detailHasMore: true, detailLoadingEarlier: false, chatLoading: false
+        });
+    },
+
+    // 对话历史分页：beforeId 为空取最新一页，传入则向上取更早一页
+    loadDetailPage: function (beforeId) {
+        const self = this;
+        const selfId = Number((wx.getStorageSync(PROFILE_KEY) || {}).user_id);
+        const peerId = this._detailPeerId;
+        if (peerId === null || peerId === undefined) return;
+        const peer = this.data.detailUser || { id: peerId };
+        const isMore = beforeId !== null && beforeId !== undefined;
+        if (isMore) this.setData({ detailLoadingEarlier: true });
+        const restoreAnchor = isMore && this.data.detailHistory.length ? this.data.detailHistory[0].anchor : '';
+
+        api.getChatHistoryPage(selfId, peerId, CHAT_PAGE_SIZE, beforeId).then(function (page) {
+            const older = (page.list || []).map(function (item) {
+                return decorateChatItem(item, selfId, peer);
+            });
+            if (!isMore) {
+                self.setData({
+                    detailHistory: older,
+                    detailHasMore: page.hasMore,
+                    detailLoadingEarlier: false,
+                    chatLoading: false,
+                    detailScrollTo: lastAnchor(older)
+                });
+                return;
+            }
+            const seen = {};
+            self.data.detailHistory.forEach(function (item) { seen[String(item.id)] = true; });
+            const fresh = older.filter(function (item) { return !seen[String(item.id)]; });
+            const merged = fresh.concat(self.data.detailHistory);
+            self.setData({
+                detailHistory: merged,
+                detailHasMore: page.hasMore,
+                detailLoadingEarlier: false,
+                detailScrollTo: restoreAnchor || lastAnchor(fresh)
+            });
+        }).catch(function () {
+            self.setData({ detailLoadingEarlier: false, chatLoading: false });
+            if (!isMore) self.setData({ detailHistory: [], detailHasMore: false });
+        });
+    },
+
+    // scroll-view 滚动到顶部时加载更早消息
+    loadEarlierDetail: function () {
+        if (this.data.detailLoadingEarlier || this.data.chatLoading || !this.data.detailHasMore) return;
+        const firstServerId = firstRealId(this.data.detailHistory);
+        if (!firstServerId) return;
+        this.loadDetailPage(firstServerId);
     }
 };
 

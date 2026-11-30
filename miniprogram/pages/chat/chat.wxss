@@ -237,6 +237,13 @@
     box-sizing: border-box;
 }
 
+.chat-page-tip {
+    padding: 8rpx 0 20rpx;
+    color: #b3a8ad;
+    font-size: 22rpx;
+    text-align: center;
+}
+
 .chat-list::-webkit-scrollbar {
     width: 6rpx;
 }

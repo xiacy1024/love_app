@@ -44,6 +44,16 @@ function lastAnchor(list) {
     return list[list.length - 1].anchor || '';
 }
 
+// 取列表中最早一条真实服务端消息的 id（跳过本地尚未确认的消息），作为向前翻页游标
+function firstRealId(list) {
+    if (!list || !list.length) return null;
+    for (let i = 0; i < list.length; i++) {
+        const id = list[i].id;
+        if (id !== undefined && id !== null && String(id).indexOf('local_') !== 0) return id;
+    }
+    return null;
+}
+
 // 聊天记录加工：分左右、带头像与颜色、按时间展示
 function decorateChatItem(raw, selfId, peer) {
     const senderId = Number(raw.sender_id);
@@ -122,6 +132,8 @@ function decorate(raw) {
     });
 }
 
+const CHAT_PAGE_SIZE = 20;   // 每次加载的消息条数
+
 const pageOptions = {
     data: {
         loggedIn: false,
@@ -134,8 +146,10 @@ const pageOptions = {
         chatUser: null,         // 当前对话对象
         chatHistory: [],
         chatLoading: false,
+        chatHasMore: true,      // 是否还有更早的消息可加载
+        chatLoadingEarlier: false,
         chatInput: '',          // 对话输入框内容
-        chatScrollTo: '',       // scroll-view 定位到最后一条消息
+        chatScrollTo: '',       // scroll-view 定位锚点
         unreadMap: {}           // 未读会话：{ 对方id: true }
     },
 
@@ -234,6 +248,8 @@ const pageOptions = {
             chatUser: user,
             chatHistory: [],
             chatLoading: true,
+            chatHasMore: true,
+            chatLoadingEarlier: false,
             chatInput: '',
             chatScrollTo: '',
             activeId: null
@@ -247,7 +263,7 @@ const pageOptions = {
     closeChat: function () {
         this._chatTargetId = null;
         this._pendingMessages = [];
-        this.setData({ chatOpen: false, chatUser: null, chatHistory: [], chatInput: '', chatScrollTo: '' });
+        this.setData({ chatOpen: false, chatUser: null, chatHistory: [], chatInput: '', chatScrollTo: '', chatHasMore: true, chatLoadingEarlier: false });
     },
 
     onChatInput: function (event) {
@@ -287,28 +303,64 @@ const pageOptions = {
         });
     },
 
-    // 历史对话：后端按 create_time desc 返回，这里反转成时间正序（旧→新）
-    // showLoading=true 仅首次打开时显示 loading，轮询刷新静默进行
-    loadChatHistory: function (targetId, showLoading) {
+    // 历史对话分页：more=false 取最新一页（打开/发送后刷新），more=true 向上取更早一页
+    // 后端返回时间正序（旧→新），前端直接渲染；加载更早时定位回原首条消息保持视觉位置
+    loadChatHistory: function (targetId, showLoading, more) {
         const self = this;
         const profile = wx.getStorageSync(PROFILE_KEY) || {};
         const userId = profile.user_id;
+        const isMore = !!more;
         if (showLoading) this.setData({ chatLoading: true });
-        api.getChatHistory(userId, targetId).then(function (history) {
-            let list = Array.isArray(history) ? history : (history && Array.isArray(history.data) ? history.data : []);
-            list = list.slice().reverse().map(function (item) {
+        if (isMore) this.setData({ chatLoadingEarlier: true });
+
+        // 加载更早前记住原首条锚点，加载后滚回这里，避免视图跳到顶部新内容
+        const restoreAnchor = isMore && this.data.chatHistory.length ? this.data.chatHistory[0].anchor : '';
+        // 游标取当前最早一条真实服务端消息的 id（跳过本地未确认消息）
+        const firstServerId = firstRealId(this.data.chatHistory);
+        if (isMore && !firstServerId) {
+            this.setData({ chatLoadingEarlier: false, chatHasMore: false });
+            return;
+        }
+        const beforeId = isMore ? firstServerId : null;
+
+        api.getChatHistoryPage(userId, targetId, CHAT_PAGE_SIZE, beforeId).then(function (page) {
+            const older = (page.list || []).map(function (item) {
                 return decorateChatItem(item, userId, self.data.chatUser);
             });
-            list = mergePending(list, self._pendingMessages || []);
-            if (sameHistory(list, self.data.chatHistory)) {
-                self.setData({ chatLoading: false, chatScrollTo: lastAnchor(list) });
+            if (!isMore) {
+                const list = mergePending(older, self._pendingMessages || []);
+                self.setData({
+                    chatHistory: list,
+                    chatHasMore: page.hasMore,
+                    chatLoading: false,
+                    chatLoadingEarlier: false,
+                    chatScrollTo: lastAnchor(list)
+                });
                 return;
             }
-            self.setData({ chatHistory: list, chatLoading: false, chatScrollTo: lastAnchor(list) });
+            // 更早消息拼在前面，按 id 去重（服务端游标为 id < beforeId，正常不重复）
+            const seen = {};
+            self.data.chatHistory.forEach(function (item) { seen[String(item.id)] = true; });
+            const fresh = older.filter(function (item) { return !seen[String(item.id)]; });
+            const merged = fresh.concat(self.data.chatHistory);
+            self.setData({
+                chatHistory: merged,
+                chatHasMore: page.hasMore,
+                chatLoadingEarlier: false,
+                chatScrollTo: restoreAnchor || lastAnchor(fresh)
+            });
         }).catch(function () {
-            // 轮询失败不清空已有历史，仅首次加载显示空态
-            if (showLoading) self.setData({ chatHistory: [], chatLoading: false });
+            self.setData({ chatLoading: false, chatLoadingEarlier: false });
+            if (showLoading) self.setData({ chatHistory: [], chatHasMore: false });
         });
+    },
+
+    // scroll-view 滚动到顶部时加载更早消息
+    loadEarlier: function () {
+        if (this.data.chatLoadingEarlier || this.data.chatLoading || !this.data.chatHasMore) return;
+        const firstServerId = firstRealId(this.data.chatHistory);
+        if (!firstServerId) return;
+        this.loadChatHistory(this._chatTargetId, false, true);
     }
 };
 
