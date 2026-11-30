@@ -78,6 +78,19 @@ create_auth_wechat_index_sql = """
         ON auth_wechat(open_id)
 """
 
+create_token_sql = """
+    CREATE TABLE IF NOT EXISTS auth_token(
+        token      TEXT PRIMARY KEY,
+        user_id    INTEGER NOT NULL,
+        expires_at TEXT
+    )
+"""
+
+create_token_index_sql = """
+    CREATE INDEX IF NOT EXISTS auth_token_user
+        ON auth_token(user_id)
+"""
+
 def init_create_table():
     execute_sql(create_user_sql)
     #execute_sql(create_tab_sql)
@@ -99,3 +112,5 @@ def init_create_table():
     execute_sql(create_chat_sql)
     execute_sql(create_auth_wechat_sql)
     execute_sql(create_auth_wechat_index_sql)
+    execute_sql(create_token_sql)
+    execute_sql(create_token_index_sql)

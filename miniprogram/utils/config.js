@@ -10,4 +10,5 @@ module.exports = {
   IMAGE_BASE_URL: base_url + ':8888/buckets/pics/',
   PROFILE_KEY: 'profile',
   LOGGED_IN_KEY: 'logged_in',
+  TOKEN_KEY: 'auth_token',
 };

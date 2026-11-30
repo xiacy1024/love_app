@@ -1,5 +1,5 @@
 const api = require('./api');
-const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY } = require('./config');
+const { API_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
 
 function isLoggedIn() {
     return wx.getStorageSync(LOGGED_IN_KEY, 0);
@@ -11,7 +11,12 @@ function exchange(code) {
         if (userId === undefined || userId === null || userId === '') {
             throw new Error('登录接口未返回 user_id');
         }
-        wx.setStorageSync("profile", data)
+        const token = data && data.token;
+        if (!token) {
+            throw new Error('登录接口未返回 token');
+        }
+        wx.setStorageSync(PROFILE_KEY, data);
+        wx.setStorageSync(TOKEN_KEY, token);
         return data;
     });
 }
@@ -37,6 +42,7 @@ function login() {
 
 function logout() {
     wx.setStorageSync(LOGGED_IN_KEY, 0);
+    wx.setStorageSync(TOKEN_KEY, '');
 }
 
 

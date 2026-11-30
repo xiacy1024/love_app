@@ -4,7 +4,9 @@ from extensions import app
 
 import os
 
-# 关键：在 app.run() 之前导入 ws_module，触发 @sock.route 注册
+from utils.init_utils.create_table import init_create_table
+init_create_table()
+
 import ws_module  # noqa: F401
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
 
-const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY } = require('./config');
+const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
 
 const ENDPOINTS = {
     recommend: '/get_user_profile',
@@ -13,14 +13,32 @@ const ENDPOINTS = {
     setRead: '/set_read'
 };
 
+// 从本地读取 token，统一放进 Authorization header
+function authHeader() {
+    const token = wx.getStorageSync(TOKEN_KEY);
+    const header = { 'content-type': 'application/json' };
+    if (token) {
+        header['Authorization'] = 'Bearer ' + token;
+    }
+    return header;
+}
+
+// token 过期（401）时清掉本地登录态，避免后续请求反复失败
+function clearSessionOn401(statusCode) {
+    if (statusCode !== 401) return;
+    wx.setStorageSync(TOKEN_KEY, '');
+    wx.setStorageSync(LOGGED_IN_KEY, 0);
+}
+
 function requestJson(path, method, data) {
     return new Promise(function (resolve, reject) {
         wx.request({
             url: API_BASE_URL + path,
             method: method,
             data: data || {},
-            header: { 'content-type': 'application/json' },
+            header: authHeader(),
             success: function (res) {
+                clearSessionOn401(res.statusCode);
                 if (res.statusCode >= 200 && res.statusCode < 300) {
                     resolve(res.data);
                 } else {
@@ -94,7 +112,9 @@ module.exports = {
                 url: API_BASE_URL + ENDPOINTS.upload,
                 filePath: filePath,
                 name: 'file',
+                header: authHeader(),
                 success: function (res) {
+                    clearSessionOn401(res.statusCode);
                     try {
                         resolve(JSON.parse(res.data));
                     } catch (e) {

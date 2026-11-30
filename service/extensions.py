@@ -1,5 +1,5 @@
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, g
 
 import base_utils
 from base_utils import *
@@ -13,6 +13,26 @@ from utils.upload_utils import s3
 
 app = Flask(__name__)
 
+# 免登录接口：登录本身、以及游客可浏览的推荐列表
+PUBLIC_PATHS = {'/api/wechat/login', '/api/get_user_profile'}
+
+@app.before_request
+def authenticate():
+    """除白名单外，所有 /api/ 接口校验 Bearer token，身份写入 g.current_user_id。"""
+    if request.path not in PUBLIC_PATHS and request.path.startswith('/api/'):
+        header = request.headers.get('Authorization', '')
+        token = header[7:].strip() if header.startswith('Bearer ') else ''
+        if not token:
+            return jsonify({"error": "未登录，请先登录"}), 401
+        rows = execute_sql(
+            "select user_id from auth_token where token = ? and expires_at > datetime('now')",
+            (token,)
+        )
+        if not rows:
+            return jsonify({"error": "登录已过期，请重新登录"}), 401
+        g.current_user_id = rows[0][0]
+
+
 @app.route('/api/get_user_profile', methods=['GET'])
 def get_user_profile():
     gender = request.args.get('gender', type=int)
@@ -24,29 +44,36 @@ def get_user_profile():
 
 @app.route('/api/profile', methods=['GET'])
 def get_profile():
-    user_id = request.args.get('user_id', type=int)
-    rows = execute_sql("select * from user_profile where id = ? ", (user_id,))
+    rows = execute_sql("select * from user_profile where id = ?", (g.current_user_id,))
     result = [dict(row) for row in rows]
     return jsonify(result)
 
 @app.route('/api/profile', methods=['POST'])
 def set_profile():
-    body = request.get_json()
-    user_id = body.get("user_id")
-    print(body)
+    body = request.get_json(silent=True) or {}
+    user_id = g.current_user_id
+    ALLOWED_STR = ["name", "birthday", "current_city", "job", "school", "self_intro", "image_url"]
+    ALLOWED_INT = ["gender", "education", "height", "income"]
     update_stmt_list = []
-    for key in body.keys():
-        value = body[key]
-        if not value:
+    params = []
+    for key in ALLOWED_STR + ALLOWED_INT:
+        if key not in body:
             continue
-        if key in ["name", "birthday", "current_city", "job", "school", "self_intro", "image_url"]:
-            update_stmt_list.append("%s = '%s'" % (key, value))
-        elif key in ['gender', 'education', 'height', 'income']:
-            update_stmt_list.append("%s = %d" % (key, value))
+        value = body[key]
+        if value is None or value == '':
+            continue
+        if key in ALLOWED_INT:
+            try:
+                value = int(value)
+            except (ValueError, TypeError):
+                continue
 
-    update_sql = f""" update user_profile set {", ".join(update_stmt_list)} where id = {user_id} """
-    # print(update_sql)
-    execute_sql(update_sql)
+        update_stmt_list.append(key + " = ?")
+        params.append(value)
+    if not update_stmt_list:
+        return jsonify({"error": "没有可更新字段"}), 400
+    params.append(user_id)
+    execute_sql("update user_profile set " + ", ".join(update_stmt_list) + " where id = ?", tuple(params))
     return jsonify({"result": "success"})
 
 @app.route('/api/upload_image', methods=['POST'])
@@ -70,20 +97,21 @@ def upload_image():
 
 @app.route('/api/recommend/reaction', methods=['POST'])
 def set_action():
-    body = request.get_json()
-    sender_id = body.get("sender_id")
+    body = request.get_json(silent=True) or {}
+    sender_id = g.current_user_id
     receiver_id = body.get("receiver_id")
     action = body.get("action")
-    insert_sql = f""" insert into user_action_log(sender_id, receiver_id, action) values ({sender_id}, {receiver_id}, {action})"""
-    insert_data_by_sql(insert_sql)
-
+    if receiver_id is None or action is None:
+        return jsonify({"error": "receiver_id 和 action 必填"}), 400
+    insert_data_by_sql(
+        "insert into user_action_log(sender_id, receiver_id, action) values (?, ?, ?)",
+        (sender_id, receiver_id, action)
+    )
     return jsonify({"status": "success"})
 
 @app.route('/api/get_like_list', methods=['GET'])
 def get_user_like_list():
-    user_id = request.args.get('user_id', type=int)
-    if user_id is None:
-        return jsonify({"error": "user_id is required"}), 400
+    user_id = g.current_user_id
     rows = execute_sql("""
         select p.* from user_profile p 
         inner join user_action_log ac
@@ -96,9 +124,7 @@ def get_user_like_list():
 
 @app.route('/api/get_chat_history', methods=['GET'])
 def get_user_chat_list():
-    user_id = request.args.get('user_id', type=int)
-    if user_id is None:
-        return jsonify({"error": "user_id required"}), 400
+    user_id = g.current_user_id
     target_id = request.args.get('target_id', type=int)
     if target_id:
         rows = execute_sql("""
@@ -119,16 +145,16 @@ def get_user_chat_list():
 
 @app.route('/api/send_message', methods=['POST'])
 def send_message():
-    body = request.get_json()
-    print(body)
-    sender_id = body.get("sender_id")
+    body = request.get_json(silent=True) or {}
+    sender_id = g.current_user_id
     receiver_id = body.get("receiver_id")
     content = body.get("content")
-    print(sender_id, receiver_id, content)
-    if not content or not sender_id or not receiver_id:
-        return jsonify({"error": "content or sender_id or receiver_id is required"})
-    insert_sql = f""" insert into user_chat_log(sender_id, receiver_id, content) values ({sender_id}, {receiver_id}, '{content}')"""
-    insert_data_by_sql(insert_sql)
+    if not content or not receiver_id:
+        return jsonify({"error": "content 和 receiver_id 必填"}), 400
+    insert_data_by_sql(
+        "insert into user_chat_log(sender_id, receiver_id, content) values (?, ?, ?)",
+        (sender_id, receiver_id, content)
+    )
 
     message = {
         "from": sender_id,
@@ -142,12 +168,16 @@ def send_message():
 
 @app.route('/api/set_read', methods=['POST'])
 def set_read():
-    body = request.get_json()
+    body = request.get_json(silent=True) or {}
     sender_id = body.get("sender_id")
-    receiver_id = body.get("receiver_id")
-    update_sql = f""" update user_chat_log set read = 1 
-          where sender_id = {sender_id} and receiver_id = {receiver_id} and (read = 0 OR read IS NULL)) """
-    execute_sql(update_sql)
+    receiver_id = g.current_user_id
+    if sender_id is None:
+        return jsonify({"error": "sender_id 必填"}), 400
+    execute_sql(
+        "update user_chat_log set read = 1 where sender_id = ? and receiver_id = ? "
+        "and (read = 0 or read is null)",
+        (sender_id, receiver_id)
+    )
     return jsonify({"status": "success"})
 app.register_blueprint(wechat_bp)
 
