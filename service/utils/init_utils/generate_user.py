@@ -96,12 +96,15 @@ NULL_VIP = 0.25
 EDU_WEIGHTS = [6, 22, 46, 20, 6]        # 1 高中以下 / 2 大专 / 3 本科 / 4 硕士 / 5 博士
 INCOME_WEIGHTS = [15, 35, 35, 15]       # 1 5000以下 / 2 5000-1万 / 3 1万-3万 / 4 3万-10万
 
-import os
+# 图片目录基于脚本所在位置解析，不再依赖运行时的工作目录
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+IMAGE_DIR = os.path.normpath(os.path.join(_BASE_DIR, "..", "..", "..", "work", "images"))
+
 
 def get_image_list():
-    female_image_list = os.listdir("../../../work/images/female")
-    male_image_list = os.listdir("../../../work/images/male")
-    other_image_list = os.listdir("../../../work/images/others")
+    female_image_list = os.listdir(os.path.join(IMAGE_DIR, "female"))
+    male_image_list = os.listdir(os.path.join(IMAGE_DIR, "male"))
+    other_image_list = os.listdir(os.path.join(IMAGE_DIR, "others"))
     other_random = [random.random() for _ in range(len(other_image_list))]
     female_image_cnt, male_image_cnt = len(female_image_list), len(male_image_list)
     split_rand = female_image_cnt * 1.0 / (female_image_cnt + male_image_cnt)
@@ -205,7 +208,7 @@ def exact_age(birthday_series, ref=TODAY):
     not_yet = (ref.month < b.dt.month) | ((ref.month == b.dt.month) & (ref.day < b.dt.day))
     return (ref.year - b.dt.year - not_yet.astype(int)).astype("Int64")
 
-def generate_name_list(gender):
+def generate_name_list(gender, count=2000):
     SURNAMES = (
         "王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾"
         "肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏"
@@ -352,20 +355,18 @@ def generate_name_list(gender):
             results.append(name)
 
         return results
-    return generate(2000, gender)
+    return generate(count, gender)
 
 def generate_user_profile(user_profile_path):
     random.seed(SEED)
 
-    male_names = generate_name_list(1)
-    female_names = generate_name_list(2)
+    male_names = generate_name_list(1, MALE_N)
+    female_names = generate_name_list(2, FEMALE_N)
 
     image_list_dic = get_image_list()
     print(image_list_dic)
     male_rows = make_rows(1, MALE_N, male_names, INTRO_MALE, image_list_dic[1])
     female_rows = make_rows(2, FEMALE_N, female_names, INTRO_FEMALE, image_list_dic[2])
-
-
 
     all_rows = male_rows + female_rows
     random.shuffle(all_rows)                 # 打乱男女顺序，避免 CSV 前 2000 行全是男生
@@ -395,7 +396,7 @@ def generate_user_profile(user_profile_path):
     print(f"男女分布：男 {int((df.gender == 1).sum())} / 女 {int((df.gender == 2).sum())}")
     print(f"周岁区间：{age.min()} ~ {age.max()}（要求 18~35）")
     assert age.min() >= MIN_AGE and age.max() <= MAX_AGE, "年龄越界"
-    print(f"昵称去重后：{df['name'].nunique()} 个（应为 4000）")
+    print(f"昵称去重后：{df['name'].nunique()} 个（应为 {len(df)}）")
     print("各字段空值率：")
     for col in ["education", "school", "job", "income", "current_city", "image_url", "self_intro", "vip"]:
         print(f"  {col:<13} {df[col].isna().mean() * 100:5.1f}%")

@@ -1,5 +1,14 @@
 
+import re
+
 from utils.db_utils import execute_sql, personal_tag_list, hobby_tag_list
+
+
+def _safe_column(name):
+    """ALTER TABLE 的列名不能参数化，只允许合法标识符，防止拼接注入。"""
+    if not isinstance(name, str) or not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', name):
+        raise ValueError("非法列名: %r" % name)
+    return name
 
 create_user_sql = """
     CREATE TABLE IF NOT EXISTS user_profile(
@@ -100,14 +109,14 @@ def init_create_table():
     for tag in personal_tag_list:
         if tag in personality_column_list:
             continue
-        execute_sql(f""" ALTER TABLE user_tag_personality ADD COLUMN {tag} integer """)
+        execute_sql(f""" ALTER TABLE user_tag_personality ADD COLUMN {_safe_column(tag)} integer """)
     execute_sql(create_tab_hobby_sql)
     hobby_column_info = execute_sql("PRAGMA table_info(user_tag_hobby)")
     hobby_column_list = [row[1] for row in hobby_column_info]
     for tag in hobby_tag_list:
         if tag in hobby_column_list:
             continue
-        execute_sql(f""" ALTER TABLE user_tag_hobby ADD COLUMN {tag} integer """)
+        execute_sql(f""" ALTER TABLE user_tag_hobby ADD COLUMN {_safe_column(tag)} integer """)
     execute_sql(create_action_sql)
     execute_sql(create_chat_sql)
     execute_sql(create_auth_wechat_sql)
