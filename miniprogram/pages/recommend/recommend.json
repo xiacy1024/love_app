@@ -3,6 +3,7 @@
   "usingComponents": {
     "login-sheet": "/components/login-sheet/login-sheet",
     "gender-picker": "/components/gender-picker/gender-picker",
-    "tag-display": "/components/tag-display/tag-display"
+    "tag-display": "/components/tag-display/tag-display",
+    "smart-chat-widget": "/components/smart-chat-widget/smart-chat-widget"
   }
 }

@@ -118,4 +118,6 @@
             <text class="chat-tip">消息先显示在本地，发送接口对接后自动同步到服务端</text>
         </view>
     </view>
+
+    <smart-chat-widget></smart-chat-widget>
 </view>

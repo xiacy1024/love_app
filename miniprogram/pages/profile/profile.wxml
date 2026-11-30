@@ -112,4 +112,6 @@
         bind:change="onTagChange"
         bind:confirm="saveTags"
         bind:close="closeHobbyEditor"></tag-editor>
+
+    <smart-chat-widget></smart-chat-widget>
 </view>

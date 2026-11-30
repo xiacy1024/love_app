@@ -9,7 +9,7 @@
                 <view class="editor-tags">
                     <view class="editor-tag {{item.cls}}"
                         wx:for="{{options}}" wx:key="text"
-                        data-index="{{index}}" bindtap="toggle">{{item.text}}</view>
+                        data-index="{{index}}" bindtap="toggle"><text wx:if="{{item.icon}}" class="editor-tag-icon">{{item.icon}}</text>{{item.text}}</view>
                 </view>
             </view>
         </scroll-view>

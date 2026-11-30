@@ -8,7 +8,7 @@
     <view wx:if="{{hobby.length}}" class="tag-group">
         <text class="intro-title">爱好</text>
         <view class="tag-list">
-            <text class="tag-chip tag-hobby" wx:for="{{hobby}}" wx:key="*this">{{item}}</text>
+            <text class="tag-chip tag-hobby" wx:for="{{hobbyList}}" wx:key="text"><text wx:if="{{item.icon}}" class="tag-hobby-icon">{{item.icon}}</text>{{item.text}}</text>
         </view>
     </view>
     <view wx:if="{{!personality.length && !hobby.length}}" class="tag-empty">这个人还没有填写标签</view>

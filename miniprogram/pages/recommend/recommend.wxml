@@ -125,4 +125,5 @@
 
     <login-sheet show="{{showLogin}}" bind:login="handleLogin" bind:close="closeLogin"></login-sheet>
     <gender-picker show="{{showGenderPicker}}" selected="{{preferredGender}}" required="{{genderRequired}}" bind:confirm="handleGenderConfirm" bind:close="closeGenderPicker"></gender-picker>
+    <smart-chat-widget></smart-chat-widget>
 </view>

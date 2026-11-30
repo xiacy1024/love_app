@@ -1,5 +1,6 @@
 
 const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
+const authState = require('./auth-state');
 
 const ENDPOINTS = {
     recommend: '/get_user_profile',
@@ -9,6 +10,7 @@ const ENDPOINTS = {
     upload: '/upload_image',
     like: '/get_like_list',
     chatHistory: '/get_chat_history',
+    smartChat: '/smart_chat',
     sendMessage: '/send_message',
     setRead: '/set_read',
     userTag: '/user_tag'
@@ -49,6 +51,7 @@ function clearSessionOn401(statusCode) {
     if (statusCode !== 401) return;
     wx.setStorageSync(TOKEN_KEY, '');
     wx.setStorageSync(LOGGED_IN_KEY, 0);
+    authState.notify();
     // 同步断开 WS 并清红点，避免 HTTP 已登出但 WS 仍在推送
     try {
         require('./unread').reset();
@@ -114,6 +117,14 @@ module.exports = {
         return requestJson(path, 'GET').then(function (res) {
             const list = res && Array.isArray(res.list) ? res.list : [];
             return { list: list, hasMore: !!(res && res.has_more) };
+        });
+    },
+
+    // 智能对话：把用户输入和当前会话上下文交给服务端，返回智能助手回复
+    sendSmartChatMessage: function (message, history) {
+        return requestJson(ENDPOINTS.smartChat, 'POST', {
+            message: message,
+            history: history || []
         });
     },
 

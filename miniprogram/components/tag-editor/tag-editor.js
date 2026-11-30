@@ -1,4 +1,4 @@
-const { PERSONALITY_TAGS, HOBBY_TAGS } = require('../../utils/tags');
+const { PERSONALITY_TAGS, HOBBY_TAGS, HOBBY_ICONS } = require('../../utils/tags');
 
 // 每个类型一套独立配置：标签池、数量上限、弹窗文案、选中高亮样式
 const CONFIG = {
@@ -24,11 +24,12 @@ const CONFIG = {
     }
 };
 
-// 把标签池转成渲染项：cls 直接算好，WXML 只做 {{item.cls}} 取值，不用任何表达式判断
-function toOptions(pool, selected, activeClass) {
+// 把标签池转成渲染项：cls、icon 都算好，WXML 只做取值，不用任何表达式判断
+function toOptions(pool, selected, activeClass, withIcon) {
     return pool.map(function (tag) {
         return {
             text: tag,
+            icon: withIcon ? (HOBBY_ICONS[tag] || '') : '',
             cls: selected.indexOf(tag) >= 0 ? activeClass : ''
         };
     });
@@ -72,7 +73,7 @@ Component({
             });
             this.setData({
                 draft: selected.slice(),
-                options: toOptions(cfg.pool, selected, cfg.activeClass),
+                options: toOptions(cfg.pool, selected, cfg.activeClass, this.properties.type === 'hobby'),
                 title: cfg.title,
                 desc: cfg.desc,
                 sectionTitle: cfg.sectionTitle,
@@ -104,7 +105,7 @@ Component({
                 cls = this.data.activeCls;
             }
             const options = this.data.options.map(function (item, i) {
-                return i === index ? { text: item.text, cls: cls } : item;
+                return i === index ? { text: item.text, icon: item.icon, cls: cls } : item;
             });
             this.setData({ draft: list, options: options });
             // 实时回传给主页面显示（不落库，点保存按钮才写接口）

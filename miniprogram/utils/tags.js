@@ -21,7 +21,28 @@ const HOBBY_TAGS = [
     '桌游', '手办模型', '剪辑', '密室逃脱', '剧本杀', '园艺', '编程', '艺术展览'
 ];
 
+// 爱好标签对应图标：用 emoji 字符，和项目内 ♥ 图标做法一致，无需图片资源
+const HOBBY_ICONS = {
+    '运动': '🏃',
+    '动漫': '🎌',
+    '唱歌': '🎤',
+    '舞蹈': '💃',
+    '乐器': '🎸',
+    '电影': '🎬',
+    '旅游': '✈️',
+    '烘焙': '🍰',
+    '桌游': '🎲',
+    '手办模型': '🎎',
+    '剪辑': '✂️',
+    '密室逃脱': '🔐',
+    '剧本杀': '🕵️',
+    '园艺': '🌱',
+    '编程': '💻',
+    '艺术展览': '🎨'
+};
+
 module.exports = {
     PERSONALITY_TAGS: PERSONALITY_TAGS,
-    HOBBY_TAGS: HOBBY_TAGS
+    HOBBY_TAGS: HOBBY_TAGS,
+    HOBBY_ICONS: HOBBY_ICONS
 };

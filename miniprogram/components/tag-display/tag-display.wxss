@@ -40,6 +40,10 @@
     color: #3f5c50;
 }
 
+.tag-hobby-icon {
+    margin-right: 6rpx;
+}
+
 .tag-empty {
     color: #b3a8ad;
     font-size: 22rpx;

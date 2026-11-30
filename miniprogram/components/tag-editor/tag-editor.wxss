@@ -67,6 +67,10 @@
     font-size: 24rpx;
 }
 
+.editor-tag-icon {
+    margin-right: 8rpx;
+}
+
 .editor-tag-active {
     border-color: #6a54b0;
     background: #eef1fb;

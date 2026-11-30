@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "消息",
   "usingComponents": {
-    "login-sheet": "/components/login-sheet/login-sheet"
+    "login-sheet": "/components/login-sheet/login-sheet",
+    "smart-chat-widget": "/components/smart-chat-widget/smart-chat-widget"
   }
 }

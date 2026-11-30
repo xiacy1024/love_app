@@ -1,4 +1,5 @@
 const api = require('./api');
+const authState = require('./auth-state');
 const { API_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
 
 function isLoggedIn() {
@@ -30,8 +31,11 @@ function login() {
                     reject(new Error('wx.login 未返回 code'));
                     return;
                 }
-                exchange(code).then(resolve).catch(reject);
-                wx.setStorageSync(LOGGED_IN_KEY, 1);
+                exchange(code).then(function (data) {
+                    wx.setStorageSync(LOGGED_IN_KEY, 1);
+                    authState.notify();
+                    resolve(data);
+                }).catch(reject);
             },
             fail: function () {
                 reject(new Error('wx.login 调用失败'));
@@ -43,6 +47,7 @@ function login() {
 function logout() {
     wx.setStorageSync(LOGGED_IN_KEY, 0);
     wx.setStorageSync(TOKEN_KEY, '');
+    authState.notify();
 }
 
 

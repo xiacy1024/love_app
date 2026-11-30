@@ -1,0 +1,83 @@
+<view wx:if="{{visible}}" class="smart-widget">
+    <!-- 悬浮入口 -->
+    <view class="smart-fab" bindtap="openSmartChat">
+        <view class="smart-fab-avatar">
+            <text class="smart-fab-heart">♥</text>
+        </view>
+        <view class="smart-fab-copy">
+            <text class="smart-fab-title">{{brand.name}}</text>
+            <text class="smart-fab-sub">{{brand.entrySub}}</text>
+        </view>
+    </view>
+
+    <!-- 智能对话弹窗 -->
+    <view wx:if="{{smartChatOpen}}" class="smart-mask" catchtap="closeSmartChat">
+        <view class="smart-panel" catchtap="noop">
+            <view class="smart-head">
+                <view class="smart-head-left">
+                    <view class="smart-head-avatar">
+                        <text class="smart-head-heart">♥</text>
+                    </view>
+                    <view class="smart-head-copy">
+                        <text class="smart-title">{{brand.name}}</text>
+                        <text class="smart-subtitle">{{brand.subtitle}}</text>
+                    </view>
+                </view>
+                <view class="smart-head-actions">
+                    <view class="find-partner-btn" catchtap="openRecommendations">找对象</view>
+                    <text class="smart-close" catchtap="closeSmartChat">×</text>
+                </view>
+            </view>
+
+            <view class="smart-list-wrap">
+                <scroll-view scroll-y class="smart-list" scroll-into-view="{{smartScrollTo}}">
+                    <view id="{{item.id}}" class="smart-item {{item.isSelf ? 'smart-self' : 'smart-other'}}"
+                        wx:for="{{smartMessages}}" wx:key="id">
+                        <text class="smart-role">{{item.isSelf ? '我' : brand.name}}</text>
+                        <view class="smart-bubble">{{item.content}}</view>
+                    </view>
+                </scroll-view>
+            </view>
+
+            <view class="smart-input-row">
+                <input class="smart-input" placeholder="{{brand.placeholder}}" value="{{smartInput}}"
+                    bindinput="onSmartInput" bindconfirm="sendSmartChat"
+                    confirm-type="send" cursor-spacing="20" />
+                <view class="smart-send {{smartSending || !smartInput ? 'smart-send-disabled' : ''}}"
+                    catchtap="sendSmartChat">{{smartSending ? '发送中' : '发送'}}</view>
+            </view>
+            <text wx:if="{{smartSending}}" class="smart-tip">{{brand.typing}}</text>
+        </view>
+    </view>
+
+    <!-- 推荐用户列表弹窗：只展示头像、年龄、性别 -->
+    <view wx:if="{{recommendOpen}}" class="rec-mask" catchtap="closeRecommendations">
+        <view class="rec-panel" catchtap="noop">
+            <view class="rec-head">
+                <view class="rec-head-copy">
+                    <text class="rec-title">{{brand.recTitle}}</text>
+                    <text class="rec-subtitle">点开卡片看看 TA 的完整资料</text>
+                </view>
+                <text class="rec-close" catchtap="closeRecommendations">×</text>
+            </view>
+
+            <view wx:if="{{recommendLoading}}" class="rec-state">{{brand.recLoading}}</view>
+            <view wx:elif="{{recommendError}}" class="rec-state rec-state-error">{{recommendError}}</view>
+            <view wx:elif="{{recommendList.length === 0}}" class="rec-state">{{brand.recEmpty}}</view>
+            <scroll-view wx:else scroll-y class="rec-scroll">
+                <view class="rec-grid">
+                    <view class="rec-card" wx:for="{{recommendList}}" wx:key="id"
+                        data-index="{{index}}" bindtap="openRecommendDetail">
+                        <view class="rec-avatar" style="background: {{item.avatarColor}}">
+                            <image wx:if="{{item.avatarUrl}}" class="rec-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
+                            <text wx:else class="rec-avatar-text">{{item.initial}}</text>
+                        </view>
+                        <text class="rec-age">{{item.ageText}}</text>
+                        <text class="rec-gender">{{item.genderText}}</text>
+                    </view>
+                </view>
+            </scroll-view>
+            <view wx:if="{{recommendError}}" class="rec-retry" catchtap="retryRecommendations">再试一次</view>
+        </view>
+    </view>
+</view>
