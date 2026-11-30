@@ -1,16 +1,16 @@
-from flask import Flask, Blueprint, request
-from flask_sock import Sock
-# from extensions import sock
+import logging
 
-# ws_bp = Blueprint('ws', __name__)
+from flask import request
+from flask_sock import Sock
 import redis
-import traceback
 import json
 import time
 import threading
+
+logger = logging.getLogger(__name__)
 from utils.redis_utils import get_redis
 from utils.db_utils import execute_sql
-from base_utils import *
+from base_utils import REDIS_CHAT_PREFIX
 
 from extensions import app
 sock = Sock(app)
@@ -68,7 +68,7 @@ def get_chat_latest(ws, receiver_id):
                     closed.set()
                     break
         except Exception as re:
-            print(f'[ws read] type={type(re).__name__}, msg={re!r}')
+            logger.warning('[ws read] 读线程异常: %s: %s', type(re).__name__, re)
             closed.set()
 
     threading.Thread(target=read_loop, daemon=True).start()
@@ -85,14 +85,13 @@ def get_chat_latest(ws, receiver_id):
                 ws.send(json.dumps({'type': 'ping'}, ensure_ascii=False))
                 last_ping = time.time()
     except Exception as e:
-        print(f'[ws closed] type={type(e).__name__}, msg={e!r}')
-        traceback.print_exc()
-        if isinstance(e, (ConnectionResetError, BrokenPipeError)):
-            print('[ws closed] 底层 TCP 已断（客户端断网/崩溃/被代理切断）')
-        elif isinstance(e, ConnectionError):
-            print('[ws closed] WebSocket 层连接异常（客户端正常关闭，或 Werkzeug 开发服务器问题）')
+        # 客户端断连属于正常情况，用 debug/info 级别，避免刷屏；真异常用 warning
+        if isinstance(e, (ConnectionResetError, BrokenPipeError, ConnectionError)):
+            logger.info('[ws closed] 客户端连接断开: %s', type(e).__name__)
         elif isinstance(e, redis.exceptions.ConnectionError):
-            print('[ws closed] Redis 连接异常')
+            logger.warning('[ws closed] Redis 连接异常: %s', e)
+        else:
+            logger.warning('[ws closed] 未预期的异常: %s: %s', type(e).__name__, e)
     finally:
         closed.set()
         try:
@@ -102,4 +101,4 @@ def get_chat_latest(ws, receiver_id):
         try:
             pubsub.close()
         except Exception as ce:
-            print(f'[pubsub close] type={type(ce).__name__}, msg={ce!r}')
+            logger.warning('[pubsub close] 关闭异常: %s: %s', type(ce).__name__, ce)

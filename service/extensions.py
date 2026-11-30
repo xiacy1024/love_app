@@ -1,9 +1,11 @@
 
+import logging
+
 from flask import Flask, request, g
 from werkzeug.exceptions import HTTPException
+from botocore.exceptions import ClientError, BotoCoreError
 
 import base_utils
-from base_utils import *
 from utils.db_utils import execute_sql, insert_data_by_sql
 from utils.response import ok, fail
 from wechat import wechat_bp
@@ -14,6 +16,9 @@ from utils.redis_utils import redis_publish
 from utils.upload_utils import s3
 
 app = Flask(__name__)
+logger = logging.getLogger(__name__)
+
+MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 上传大小上限 10MB
 
 
 @app.errorhandler(Exception)
@@ -73,13 +78,17 @@ def set_profile():
         if key not in body:
             continue
         value = body[key]
-        if value is None or value == '':
+        # 允许用空字符串/0 清空字段；只有 None（显式未提供）才跳过
+        if value is None:
             continue
         if key in ALLOWED_INT:
-            try:
-                value = int(value)
-            except (ValueError, TypeError):
-                continue
+            if isinstance(value, str) and value.strip() == '':
+                value = None   # 数字字段清空 -> NULL
+            else:
+                try:
+                    value = int(value)
+                except (ValueError, TypeError):
+                    continue
 
         update_stmt_list.append(key + " = ?")
         params.append(value)
@@ -99,13 +108,19 @@ def upload_image():
     if f.mimetype not in ALLOWED:
         return fail("不支持的类型", 400, 400)
 
-    # s3.create_bucket(Bucket="pics")  # 已存在会抛错，自己 try/except
+    if f.content_length and f.content_length > MAX_UPLOAD_SIZE:
+        return fail("图片过大，请控制在 10MB 以内", 400, 400)
+
     import uuid
-    file_name = uuid.uuid4().hex + ".jpg"
-    s3.upload_fileobj(
-        Fileobj=f.stream, Bucket = "pics", Key = file_name,
-        ExtraArgs={"ContentType": f.mimetype})
-    print(file_name)
+    # 按真实类型决定扩展名，避免 PNG 被存成 .jpg
+    file_name = uuid.uuid4().hex + ALLOWED[f.mimetype]
+    try:
+        s3.upload_fileobj(
+            Fileobj=f.stream, Bucket="pics", Key=file_name,
+            ExtraArgs={"ContentType": f.mimetype})
+    except (ClientError, BotoCoreError) as error:
+        logger.error("上传图片失败: %s", error)
+        return fail("上传失败，请稍后重试", 500, 500)
     return ok({"image_url": file_name})
 
 @app.route('/api/recommend/reaction', methods=['POST'])
@@ -189,16 +204,20 @@ def send_message():
     content = body.get("content")
     if not content or not receiver_id:
         return fail("content 和 receiver_id 必填", 400, 400)
-    insert_data_by_sql(
-        "insert into user_chat_log(sender_id, receiver_id, content) values (?, ?, ?)",
-        (sender_id, receiver_id, content)
+    create_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    msg_id = insert_data_by_sql(
+        "insert into user_chat_log(sender_id, receiver_id, content, create_time) values (?, ?, ?, ?)",
+        (sender_id, receiver_id, content, create_time)
     )
 
+    # 带上数据库真实 id/create_time：前端去重与锚点定位可直接使用
     message = {
+        "id": msg_id,
         "from": sender_id,
         "to": receiver_id,
         "content": content,
-        "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "time": create_time,
+        "create_time": create_time,
     }
 
     redis_publish(base_utils.REDIS_CHAT_PREFIX + str(receiver_id), json.dumps(message, ensure_ascii=False))
