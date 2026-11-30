@@ -92,7 +92,7 @@
             <view class="intro-divider"></view>
 
             <text class="intro-title">自我介绍</text>
-            <textarea class="intro-input" value="{{form.self_intro}}" data-field="self_intro" bindinput="onFieldInput" placeholder="说说你的爱好和期待" maxlength="200" auto-height></textarea>
+            <textarea class="intro-input" value="{{form.self_intro}}" data-field="self_intro" bindinput="onFieldInput" placeholder="说说你的期待" maxlength="200" auto-height></textarea>
         </view>
 
         <view class="error-text" wx:if="{{errorText}}">{{errorText}}</view>

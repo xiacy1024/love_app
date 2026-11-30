@@ -1,0 +1,64 @@
+.tag-display {
+    display: flex;
+    flex-direction: column;
+    gap: 16rpx;
+}
+
+.tag-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.tag-group-label {
+    margin-bottom: 12rpx;
+    color: #a89ea3;
+    font-size: 22rpx;
+}
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12rpx;
+}
+
+.tag-chip {
+    padding: 8rpx 18rpx;
+    border-radius: 24rpx;
+    font-size: 22rpx;
+    line-height: 1.4;
+}
+
+.tag-personality {
+    margin-top: 12rpx;
+    background: #eef1fb;
+    color: #3f5c50;
+}
+
+.tag-hobby {
+  margin-top: 12rpx;
+    background: #eef1fb;
+    color: #3f5c50;
+}
+
+.tag-empty {
+    color: #b3a8ad;
+    font-size: 22rpx;
+}
+
+/* 紧凑模式：用在卡片列表里，省略分组标题、缩小间距 */
+.tag-display-compact {
+    gap: 8rpx;
+}
+
+.tag-display-compact .tag-group-label {
+    display: none;
+}
+
+.tag-display-compact .tag-list {
+    gap: 8rpx;
+}
+
+.tag-display-compact .tag-chip {
+    padding: 4rpx 12rpx;
+    font-size: 20rpx;
+}

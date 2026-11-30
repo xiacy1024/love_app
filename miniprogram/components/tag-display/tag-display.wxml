@@ -1,0 +1,15 @@
+<view class="tag-display {{compact ? 'tag-display-compact' : ''}}">
+    <view wx:if="{{personality.length}}" class="tag-group">
+      <text class="intro-title">性格</text>
+        <view class="tag-list">
+            <text class="tag-chip tag-personality" wx:for="{{personality}}" wx:key="*this">{{item}}</text>
+        </view>
+    </view>
+    <view wx:if="{{hobby.length}}" class="tag-group">
+        <text class="intro-title">爱好</text>
+        <view class="tag-list">
+            <text class="tag-chip tag-hobby" wx:for="{{hobby}}" wx:key="*this">{{item}}</text>
+        </view>
+    </view>
+    <view wx:if="{{!personality.length && !hobby.length}}" class="tag-empty">这个人还没有填写标签</view>
+</view>

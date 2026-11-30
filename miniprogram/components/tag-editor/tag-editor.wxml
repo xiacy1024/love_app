@@ -1,0 +1,22 @@
+<view class="editor-mask" wx:if="{{show}}" catchtap="close">
+    <view class="editor-panel" catchtap="noop">
+        <text class="editor-title">{{title}}</text>
+        <text class="editor-desc">{{desc}}</text>
+
+        <scroll-view scroll-y class="editor-scroll">
+            <view class="editor-section">
+                <text class="editor-section-title">{{sectionTitle}}</text>
+                <view class="editor-tags">
+                    <view class="editor-tag {{item.cls}}"
+                        wx:for="{{options}}" wx:key="text"
+                        data-index="{{index}}" bindtap="toggle">{{item.text}}</view>
+                </view>
+            </view>
+        </scroll-view>
+
+        <view class="editor-actions">
+            <view class="editor-cancel" bindtap="close">取消</view>
+            <view class="editor-save" bindtap="confirm">{{confirmText}}</view>
+        </view>
+    </view>
+</view>

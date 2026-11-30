@@ -171,7 +171,7 @@
 
 /* 标签 + 自我介绍合并卡片，风格与遇见页 intro-card 一致 */
 .intro-card {
-    margin-top: 24rpx;
+    margin: 30rpx;
     padding: 28rpx;
     border-radius: 20rpx;
     background: linear-gradient(155deg, #eef7f2 0%, #e3f1e9 100%);
@@ -182,13 +182,6 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 20rpx;
-}
-
-.intro-title {
-    display: block;
-    color: #2f8266;
-    font-size: 26rpx;
-    font-weight: 600;
 }
 
 .intro-edit-group {
