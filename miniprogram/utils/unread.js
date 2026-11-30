@@ -1,7 +1,9 @@
 // 未读消息状态中心
 // 负责：WebSocket 订阅实时消息、汇总未读会话、通知页面/Tab 刷新、标记已读
 const api = require('./api');
-const { WS_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY } = require('./config');
+const { WS_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
+
+const HEARTBEAT_SEC = 25;   // 与后端 ws_module.py 一致，超时按 2 个周期判定
 
 const listeners = [];
 const state = {
@@ -11,6 +13,7 @@ const state = {
     socket: null,
     connectedUserId: null,
     reconnectTimer: null,
+    heartbeatTimer: null,
     manualClosed: false,
     lastMessage: null
 };
@@ -18,6 +21,23 @@ const state = {
 function normalizeId(value) {
     const n = Number(value);
     return isFinite(n) && n > 0 ? n : null;
+}
+
+// 心跳保活：每次收到后端 ping 都重置计时；两个周期未收到则主动断开，由 onClose 的重连兜底
+function armHeartbeat(socket) {
+    clearHeartbeat();
+    state.heartbeatTimer = setTimeout(function () {
+        state.heartbeatTimer = null;
+        console.warn('[unread] 心跳超时，主动断开重连');
+        try { socket.close(); } catch (error) {}
+    }, HEARTBEAT_SEC * 2 * 1000);
+}
+
+function clearHeartbeat() {
+    if (state.heartbeatTimer) {
+        clearTimeout(state.heartbeatTimer);
+        state.heartbeatTimer = null;
+    }
 }
 
 function snapshot(reason) {
@@ -131,6 +151,11 @@ function markRead(senderId, selfId) {
 function connect(userId) {
     const id = normalizeId(userId);
     if (!id) return;
+    const token = wx.getStorageSync(TOKEN_KEY);
+    if (!token) {
+        console.warn('[unread] 缺少 token，跳过 WS 连接');
+        return;
+    }
     state.selfId = id;
     if (state.socket && state.connectedUserId === id) return;
 
@@ -144,7 +169,7 @@ function connect(userId) {
         state.reconnectTimer = null;
     }
 
-    const url = WS_BASE_URL + '/ws/get_chat_latest/' + id + '/stream';
+    const url = WS_BASE_URL + '/ws/get_chat_latest/' + id + '/stream?token=' + encodeURIComponent(token);
     const socket = wx.connectSocket({
         url: url,
         fail: function (error) {
@@ -154,6 +179,7 @@ function connect(userId) {
     if (!socket) return;
     state.socket = socket;
     state.connectedUserId = id;
+    armHeartbeat(socket);
 
     socket.onMessage(function (res) {
         let msg = null;
@@ -163,6 +189,16 @@ function connect(userId) {
             return;
         }
         if (!msg) return;
+        if (msg.type === 'ping') {
+            armHeartbeat(socket);
+            // 回 pong 让服务端读线程确认连接存活；心跳本身不标记为未读
+            try { socket.send({ data: JSON.stringify({ type: 'pong' }) }); } catch (error) {}
+            return;
+        }
+        if (msg.type === 'auth_error') {
+            handleAuthFailure();
+            return;
+        }
         state.lastMessage = msg;
         const to = normalizeId(msg.to !== undefined ? msg.to : msg.receiver_id);
         const from = normalizeId(msg.from !== undefined ? msg.from : msg.sender_id);
@@ -174,6 +210,7 @@ function connect(userId) {
 
     socket.onClose(function () {
         state.socket = null;
+        clearHeartbeat();
         // 非主动断开时自动重连，覆盖小程序切后台/网络波动导致的断线
         if (!state.manualClosed && state.connectedUserId) {
             if (state.reconnectTimer) clearTimeout(state.reconnectTimer);
@@ -201,6 +238,7 @@ function ensureConnected() {
 
 function disconnect() {
     state.manualClosed = true;
+    clearHeartbeat();
     if (state.reconnectTimer) {
         clearTimeout(state.reconnectTimer);
         state.reconnectTimer = null;
@@ -210,6 +248,19 @@ function disconnect() {
         state.socket = null;
     }
     state.connectedUserId = null;
+}
+
+// WS 鉴权失败：清本地登录态、停止重连、清红点并提示重新登录
+function handleAuthFailure() {
+    wx.setStorageSync(TOKEN_KEY, '');
+    wx.setStorageSync(LOGGED_IN_KEY, 0);
+    state.manualClosed = true;
+    if (state.reconnectTimer) {
+        clearTimeout(state.reconnectTimer);
+        state.reconnectTimer = null;
+    }
+    reset();
+    wx.showToast({ title: '登录已过期，请重新登录', icon: 'none' });
 }
 
 // 退出登录：断开连接并清空未读

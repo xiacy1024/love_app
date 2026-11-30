@@ -28,6 +28,10 @@ function clearSessionOn401(statusCode) {
     if (statusCode !== 401) return;
     wx.setStorageSync(TOKEN_KEY, '');
     wx.setStorageSync(LOGGED_IN_KEY, 0);
+    // 同步断开 WS 并清红点，避免 HTTP 已登出但 WS 仍在推送
+    try {
+        require('./unread').reset();
+    } catch (error) {}
 }
 
 function requestJson(path, method, data) {
