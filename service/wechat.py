@@ -1,8 +1,9 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request
 import requests
 import secrets
 import datetime
 from utils.db_utils import execute_sql, insert_data_by_sql, get_profile_by_userid
+from utils.response import ok, fail
 
 TOKEN_EXPIRE_DAYS = 7
 
@@ -59,13 +60,13 @@ def code_to_openid(code: str) -> dict:
 
 @wechat_bp.route('/login', methods=['POST'])
 def login():
-    body = request.get_json()
-    if not body or not body.get("code"):
-        return jsonify({"error": "缺少 code 参数"}), 400
+    body = request.get_json(silent=True) or {}
+    if not body.get("code"):
+        return fail("缺少 code 参数", 400, 400)
 
     try:
-        return jsonify(code_to_openid(body["code"]))
+        return ok(code_to_openid(body["code"]))
     except ValueError as e:
-        return jsonify({"error": str(e)}), 401
+        return fail(str(e), 401, 401)
     except requests.RequestException:
-        return jsonify({"error": "网络请求微信接口失败"}), 500
+        return fail("网络请求微信接口失败", 500, 500)

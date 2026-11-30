@@ -23,6 +23,26 @@ function authHeader() {
     return header;
 }
 
+// 后端统一返回 {code, message, data}：code=0 成功，其余失败。
+// 这里统一解包，业务层只拿到 data；同时兼容后端未升级时的裸数据。
+function unwrap(body) {
+    const isEnvelope = body && typeof body === 'object' && !Array.isArray(body) &&
+        'code' in body && 'message' in body && 'data' in body;
+    if (isEnvelope) {
+        if (body.code !== 0) {
+            throw new Error(body.message || '请求失败');
+        }
+        return body.data;
+    }
+    return body;
+}
+
+function errorText(res) {
+    const body = res && res.data;
+    if (body && typeof body === 'object' && body.message) return body.message;
+    return 'HTTP ' + (res && res.statusCode);
+}
+
 // token 过期（401）时清掉本地登录态，避免后续请求反复失败
 function clearSessionOn401(statusCode) {
     if (statusCode !== 401) return;
@@ -44,9 +64,13 @@ function requestJson(path, method, data) {
             success: function (res) {
                 clearSessionOn401(res.statusCode);
                 if (res.statusCode >= 200 && res.statusCode < 300) {
-                    resolve(res.data);
+                    try {
+                        resolve(unwrap(res.data));
+                    } catch (error) {
+                        reject(error);
+                    }
                 } else {
-                    reject(new Error('HTTP ' + res.statusCode));
+                    reject(new Error(errorText(res)));
                 }
             },
             fail: reject
@@ -74,6 +98,22 @@ module.exports = {
             path += '&target_id=' + targetId;
         }
         return requestJson(path, 'GET');
+    },
+
+    // 分页历史对话：beforeId 为空表示取最新一页，传入后取 id 更小的更早一页
+    // 后端返回 {list, has_more}，这里统一成 {list, hasMore}，list 为时间正序（旧→新）
+    getChatHistoryPage: function (userId, targetId, limit, beforeId) {
+        let path = ENDPOINTS.chatHistory + '?user_id=' + userId + '&limit=' + (limit || 20);
+        if (targetId !== undefined && targetId !== null && targetId !== '') {
+            path += '&target_id=' + targetId;
+        }
+        if (beforeId !== undefined && beforeId !== null && beforeId !== '') {
+            path += '&before_id=' + beforeId;
+        }
+        return requestJson(path, 'GET').then(function (res) {
+            const list = res && Array.isArray(res.list) ? res.list : [];
+            return { list: list, hasMore: !!(res && res.has_more) };
+        });
     },
 
     // 发送消息：参数与后端 /api/send_message 对齐
@@ -119,10 +159,14 @@ module.exports = {
                 header: authHeader(),
                 success: function (res) {
                     clearSessionOn401(res.statusCode);
+                    if (res.statusCode < 200 || res.statusCode >= 300) {
+                        reject(new Error(errorText({ statusCode: res.statusCode, data: res.data })));
+                        return;
+                    }
                     try {
-                        resolve(JSON.parse(res.data));
+                        resolve(unwrap(JSON.parse(res.data)));
                     } catch (e) {
-                        reject(new Error('上传返回格式错误'));
+                        reject(e && e.message ? e : new Error('上传返回格式错误'));
                     }
                 },
                 fail: reject
