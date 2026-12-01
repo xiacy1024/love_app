@@ -3,13 +3,20 @@
 const api = require('./api');
 const { WS_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
 
-const HEARTBEAT_SEC = 25;   // 与后端 ws_module.py 一致，超时按 2 个周期判定
+const HEARTBEAT_SEC = 25;  
+const MAX_RETRY_MS = 30000;
+const CATCHUP_PAGE_SIZE = 50;
 
 const listeners = [];
+const messageListeners = [];   // 新增：消息正文订
 const state = {
     selfId: null,
     unread: {},          // { [发送者id]: true } 未读会话
     wsPending: {},       // WS 先收到、历史尚未同步的发送者
+    socketReady: false,
+    retryCount: 0,
+    lastSeenId: 0,
+    messageTimes: {},
     socket: null,
     connectedUserId: null,
     reconnectTimer: null,
@@ -17,6 +24,47 @@ const state = {
     manualClosed: false,
     lastMessage: null
 };
+function scheduleReconnect(userId) {
+  if (state.reconnectTimer) clearTimeout(state.reconnectTimer);
+  const base = Math.min(1000 * Math.pow(2, state.retryCount), MAX_RETRY_MS);
+  state.retryCount += 1;
+  const delay = base + Math.floor(Math.random() * 300);
+  state.reconnectTimer = setTimeout(function () {
+      state.reconnectTimer = null;
+      connect(userId);
+  }, delay);
+}
+
+function catchUp() {
+  const self = state.selfId;
+  if (!self) return;
+  let cursor = Number(state.lastSeenId) || 0;
+
+  function fetchNext() {
+      return api.getChatHistorySince(self, cursor, CATCHUP_PAGE_SIZE).then(function (list) {
+          if (!list || !list.length) return;
+          const fresh = {};
+          list.forEach(function (item) {
+              const id = Number(item.id);
+              if (id > cursor) cursor = id;
+              const from = normalizeId(item.from !== undefined ? item.from : item.sender_id);
+              const to = normalizeId(item.to !== undefined ? item.to : item.receiver_id);
+              if (from && from !== Number(self) && to === Number(self)) {
+                  fresh[String(from)] = true;
+                  notifyMessage(item);
+              }
+          });
+          state.lastSeenId = cursor;
+          Object.keys(fresh).forEach(function (key) { state.unread[key] = true; });
+          if (Object.keys(fresh).length) notify('catchup');
+          if (list.length >= CATCHUP_PAGE_SIZE) return fetchNext();
+      });
+  }
+
+  fetchNext().catch(function (error) {
+      console.warn('[unread] 断线补偿失败', error);
+  });
+}
 
 function normalizeId(value) {
     const n = Number(value);
@@ -51,6 +99,24 @@ function snapshot(reason) {
     };
 }
 
+function subscribeMessage(fn) {
+  if (typeof fn !== 'function') return function () {};
+  messageListeners.push(fn);
+  return function () {
+      const index = messageListeners.indexOf(fn);
+      if (index >= 0) messageListeners.splice(index, 1);
+  };
+}
+
+function notifyMessage(msg) {
+  messageListeners.slice().forEach(function (fn) {
+      try {
+          fn(msg);
+      } catch (error) {
+          console.error('[unread] 消息订阅回调异常', error);
+      }
+  });
+}
 function notify(reason) {
     const payload = snapshot(reason);
     listeners.slice().forEach(function (fn) {
@@ -81,32 +147,29 @@ function getUnreadMap() {
     return Object.assign({}, state.unread);
 }
 
-// 根据历史记录重建未读集合：receiver 是自己且 read != 1 的消息，其发送者即为未读会话
 function syncFromHistory(list, selfId) {
-    const self = normalizeId(selfId);
-    if (!self) return;
-    state.selfId = self;
-    const next = {};
-    (Array.isArray(list) ? list : []).forEach(function (item) {
-        if (!item) return;
-        const sender = normalizeId(item.sender_id);
-        const receiver = normalizeId(item.receiver_id);
-        const isRead = Number(item.read) === 1 || item.read === true;
-        if (sender && receiver === self && !isRead) {
-            next[String(sender)] = true;
-        }
-    });
-    // 合并 WebSocket 先收到、历史尚未落库的发送者；合并后清掉，避免下次同步又被标回未读
-    Object.keys(state.wsPending).forEach(function (key) {
-        if (normalizeId(key) && normalizeId(key) !== self) {
-            next[key] = true;
-        }
-        delete state.wsPending[key];
-    });
-    state.unread = next;
-    notify('history');
+  const self = normalizeId(selfId);
+  if (!self) return;
+  state.selfId = self;
+  // 只做增量合并，不再整体替换 state.unread，
+  // 避免一条在途的旧历史响应把 WS 刚设置的红点冲掉
+  (Array.isArray(list) ? list : []).forEach(function (item) {
+      if (!item) return;
+      const sender = normalizeId(item.sender_id);
+      const receiver = normalizeId(item.receiver_id);
+      const isRead = Number(item.read) === 1 || item.read === true;
+      if (sender && receiver === self && !isRead) {
+          state.unread[String(sender)] = true;
+      }
+  });
+  Object.keys(state.wsPending).forEach(function (key) {
+      if (normalizeId(key) && normalizeId(key) !== self) {
+          state.unread[key] = true;
+      }
+      delete state.wsPending[key];
+  });
+  notify('history');
 }
-
 function markUnread(senderId, reason) {
     const id = normalizeId(senderId);
     if (!id || id === Number(state.selfId)) return;
@@ -128,18 +191,21 @@ function removeUnread(senderId) {
 
 // 打开对话后标记已读：POST /api/set_read
 function markRead(senderId, selfId) {
-    const sender = normalizeId(senderId);
-    const receiver = normalizeId(selfId);
-    if (!sender || !receiver) return Promise.resolve();
-    return api.setRead(sender, receiver).then(function (res) {
-        removeUnread(sender);
-        return res;
-    }).catch(function (error) {
-        console.error('[unread] 标记已读失败', error);
-        throw error;
-    });
+  const sender = normalizeId(senderId);
+  const receiver = normalizeId(selfId);
+  if (!sender || !receiver) return Promise.resolve();
+  const startedAt = Date.now();
+  return api.setRead(sender, receiver).then(function (res) {
+      // 标记已读请求期间若又收到该发送者的新消息，则保留红点
+      if ((state.messageTimes[String(sender)] || 0) <= startedAt) {
+          removeUnread(sender);
+      }
+      return res;
+  }).catch(function (error) {
+      console.error('[unread] 标记已读失败', error);
+      throw error;
+  });
 }
-
 // 订阅当前用户的实时消息流
 function connect(userId) {
     const id = normalizeId(userId);
@@ -150,7 +216,7 @@ function connect(userId) {
         return;
     }
     state.selfId = id;
-    if (state.socket && state.connectedUserId === id) return;
+    if (state.socket && state.connectedUserId === id && (state.socketReady || state.reconnectTimer)) return;
 
     state.manualClosed = false;
     if (state.socket) {
@@ -193,6 +259,7 @@ function connect(userId) {
             return;
         }
         state.lastMessage = msg;
+        notifyMessage(msg);
         const to = normalizeId(msg.to !== undefined ? msg.to : msg.receiver_id);
         const from = normalizeId(msg.from !== undefined ? msg.from : msg.sender_id);
         if (to && to === Number(state.selfId) && from && from !== Number(state.selfId)) {
@@ -221,17 +288,22 @@ function connect(userId) {
         console.error('[unread] WS 异常', error);
     });
 }
-
-// 根据本地登录态自动连接（app.onShow 调用）
 function ensureConnected() {
-    if (!wx.getStorageSync(LOGGED_IN_KEY)) return;
-    const profile = wx.getStorageSync(PROFILE_KEY) || {};
-    if (profile.user_id) {
-        connect(profile.user_id);
-    }
+  if (!wx.getStorageSync(LOGGED_IN_KEY)) return;
+  const profile = wx.getStorageSync(PROFILE_KEY) || {};
+  const id = normalizeId(profile.user_id);
+  if (!id) return;
+  // socket 对象还在但未 OPEN、且没有重连定时器时主动重建
+  if (state.socket && state.connectedUserId === id && !state.socketReady && !state.reconnectTimer) {
+      try { state.socket.close(); } catch (error) {}
+      state.socket = null;
+  }
+  connect(id);
 }
 
 function disconnect() {
+  state.socketReady = false;
+  state.retryCount = 0;
     state.manualClosed = true;
     clearHeartbeat();
     if (state.reconnectTimer) {
@@ -260,6 +332,10 @@ function handleAuthFailure() {
 
 // 退出登录：断开连接并清空未读
 function reset() {
+  state.socketReady = false;
+  state.retryCount = 0;
+  state.lastSeenId = 0;
+  state.messageTimes = {};
     disconnect();
     state.unread = {};
     state.wsPending = {};
@@ -276,5 +352,6 @@ module.exports = {
     connect: connect,
     ensureConnected: ensureConnected,
     disconnect: disconnect,
-    reset: reset
+    reset: reset,
+    subscribeMessage: subscribeMessage,
 };

@@ -162,6 +162,7 @@ def get_user_chat_list():
     target_id = request.args.get('target_id', type=int)
     limit = request.args.get('limit', type=int)
     before_id = request.args.get('before_id', type=int)
+    after_id = request.args.get('after_id', type=int)
 
     # 兼容旧调用（会话列表、未读同步）：不传 limit 时仍返回全量裸数组
     if not limit:
@@ -194,6 +195,9 @@ def get_user_chat_list():
     if before_id:
         sql += " and id < ?"
         params.append(before_id)
+    if after_id:
+        sql += " and id > ?"
+        params.append(after_id)
     sql += " order by id desc limit ?"
     params.append(page_size + 1)
     rows = execute_sql(sql, tuple(params))

@@ -71,6 +71,8 @@ const pageOptions = {
 
     onLoad: function () {
         const self = this;
+        this._sessionTimer = null;
+        this._sessionToken = 0;
         this._unsubUnread = unread.subscribe(function (payload) {
             self.setData({
                 unreadMap: payload.unread,
@@ -78,9 +80,15 @@ const pageOptions = {
             });
             // 收到实时新消息时刷新会话列表的最新预览与时间
             if (payload.reason === 'message' && self.data.loggedIn) {
-                self.loadSessions(true);
-            }
-        });
+              clearTimeout(self._sessionTimer);
+              self._sessionTimer = setTimeout(function () {
+                  self.loadSessions(true);
+              }, 150);
+          }
+      });
+        this._unsubLive = unread.subscribeMessage(function (msg) {
+          self._onLiveMessage(msg);
+      });
     },
 
     onUnload: function () {
@@ -88,6 +96,10 @@ const pageOptions = {
             this._unsubUnread();
             this._unsubUnread = null;
         }
+        if (this._unsubLive) {
+          this._unsubLive();
+          this._unsubLive = null;
+      }
     },
 
     onShow: function () {
@@ -100,6 +112,21 @@ const pageOptions = {
             this.setData({ viewState: 'guest', sessions: [] });
         }
     },
+    _onLiveMessage: function (msg) {
+      const selfId = Number((wx.getStorageSync(PROFILE_KEY) || {}).user_id);
+      const from = Number(msg.from !== undefined ? msg.from : msg.sender_id);
+      const to = Number(msg.to !== undefined ? msg.to : msg.receiver_id);
+      if (!from || to !== selfId) return;
+      if (!this.data.detailOpen || from !== this._detailPeerId) return;
+
+      const item = chatPanel.decorateChatItem(msg, selfId, this.data.detailUser || { id: from });
+      if (!this._liveDetail) this._liveDetail = [];
+      this._liveDetail.push(item);
+      this.setData({
+          detailHistory: chatPanel.mergePending(this.data.detailHistory || [], [item]),
+          detailScrollTo: item.anchor
+      });
+  },
 
     afterLogin: function () {
         this.onShow();
@@ -113,6 +140,8 @@ const pageOptions = {
 
     loadSessions: function (silent) {
         const self = this;
+        const token = (this._sessionToken || 0) + 1;
+        this._sessionToken = token;
         const profile = wx.getStorageSync(PROFILE_KEY) || {};
         const userId = profile.user_id;
         if (userId === undefined || userId === null || userId === '') {
@@ -121,6 +150,7 @@ const pageOptions = {
         }
         if (!silent) this.setData({ viewState: 'loading' });
         api.getChatHistory(userId).then(function (history) {
+          if (token !== self._sessionToken) return;
             const list = Array.isArray(history) ? history : (history && Array.isArray(history.data) ? history.data : []);
             self._allMessages = list;
             // 用历史消息同步未读集合（WS 先到的消息也会被合并）
@@ -128,21 +158,24 @@ const pageOptions = {
             const unreadMap = unread.getUnreadMap();
             // 喜欢列表仅用于补充对方头像/姓名，失败时退回用 id 占位
             return api.getLikes(userId).then(function (likes) {
-                const likeList = Array.isArray(likes) ? likes : (likes && Array.isArray(likes.data) ? likes.data : []);
-                const peerMap = {};
-                likeList.forEach(function (user) { peerMap[String(user.id)] = user; });
-                self._peerMap = peerMap;
-                const sessions = chatPanel.applyUnread(buildSessions(list, userId, peerMap), unreadMap);
-                self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
-            }).catch(function () {
-                self._peerMap = {};
-                const sessions = chatPanel.applyUnread(buildSessions(list, userId, {}), unreadMap);
-                self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
-            });
-        }).catch(function () {
-            self.setData({ viewState: 'error' });
-        });
-    },
+              if (token !== self._sessionToken) return;
+              const likeList = Array.isArray(likes) ? likes : (likes && Array.isArray(likes.data) ? likes.data : []);
+              const peerMap = {};
+              likeList.forEach(function (user) { peerMap[String(user.id)] = user; });
+              self._peerMap = peerMap;
+              const sessions = chatPanel.applyUnread(buildSessions(list, userId, peerMap), unreadMap);
+              self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
+          }).catch(function () {
+              if (token !== self._sessionToken) return;
+              self._peerMap = {};
+              const sessions = chatPanel.applyUnread(buildSessions(list, userId, {}), unreadMap);
+              self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
+          });
+      }).catch(function () {
+          if (token !== self._sessionToken) return;
+          self.setData({ viewState: 'error' });
+      });
+  },
 
     onRetry: function () {
         this.loadSessions();
@@ -152,6 +185,8 @@ const pageOptions = {
         const peerId = Number(event.currentTarget.dataset.id);
         const selfId = Number((wx.getStorageSync(PROFILE_KEY) || {}).user_id);
         const peer = (this._peerMap && this._peerMap[String(peerId)]) || { id: peerId };
+        this._liveDetail = [];
+        this._pendingDetail = [];
         this._detailPeerId = peerId;
         this.setData({
             detailOpen: true,
@@ -168,6 +203,8 @@ const pageOptions = {
     },
 
     closeDetail: function () {
+      this._liveDetail = [];
+      this._pendingDetail = [];
         this._detailPeerId = null;
         this.setData({
             detailOpen: false, detailUser: null, detailHistory: [], detailScrollTo: '',
@@ -191,9 +228,54 @@ const pageOptions = {
             keys: chatPanel.KEYS.chatDetail,
             clearOnError: !isMore,
             // 请求发出后若用户已切换会话，丢弃旧响应，避免串话
-            isCurrent: function () { return self._detailPeerId === peerId; }
+            isCurrent: function () { return self._detailPeerId === peerId; },
+            live: this._liveDetail || [],
+            pending: this._pendingDetail || [],
         });
     },
+
+    sendMessage: function (e) {
+      const self = this;
+      const text = (e.detail || '').trim();
+      if (!text || !this.data.detailOpen || !this.data.detailUser) return;
+      const profile = wx.getStorageSync(PROFILE_KEY) || {};
+      const selfId = Number(profile.user_id);
+      const peerId = Number(this.data.detailUser.id || this._detailPeerId);
+      const local = chatPanel.decorateChatItem({
+          id: 'local_' + Date.now(),
+          sender_id: selfId,
+          content: text,
+          create_time: ''
+      }, selfId, this.data.detailUser);
+
+      if (!this._pendingDetail) this._pendingDetail = [];
+      this._pendingDetail.push(local);
+      this.setData({
+          detailHistory: chatPanel.mergePending(this.data.detailHistory || [], [local]),
+          detailScrollTo: local.anchor
+      });
+
+      api.sendMessage(selfId, peerId, text).then(function (serverMsg) {
+          self._pendingDetail = (self._pendingDetail || []).filter(function (item) {
+              return item.id !== local.id;
+          });
+          if (!self.data.detailOpen || self._detailPeerId !== peerId) return;
+          if (serverMsg && serverMsg.id !== undefined) {
+              const real = chatPanel.decorateChatItem(serverMsg, selfId, self.data.detailUser);
+              const list = (self.data.detailHistory || []).map(function (item) {
+                  return item.id === local.id ? real : item;
+              });
+              const finalList = list.some(function (i) { return String(i.id) === String(real.id); })
+                  ? list
+                  : chatPanel.mergePending(list, [real]);
+              self.setData({ detailHistory: finalList, detailScrollTo: real.anchor });
+          } else {
+              self.loadDetailPage(null);
+          }
+      }).catch(function () {
+          wx.showToast({ title: '发送失败', icon: 'none' });
+      });
+  },
 
     // scroll-view 滚动到顶部时加载更早消息
     loadEarlierDetail: function () {

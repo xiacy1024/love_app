@@ -200,5 +200,12 @@ module.exports = {
                 fail: reject
             });
         });
-    }
+    },
+    getChatHistorySince: function (userId, afterId, limit) {
+      const path = ENDPOINTS.chatHistory + '?user_id=' + userId +
+          '&after_id=' + (afterId || 0) + '&limit=' + (limit || 50);
+      return requestJson(path).then(function (res) {
+          return (res && Array.isArray(res.list)) ? res.list : [];
+      });
+  },
 };

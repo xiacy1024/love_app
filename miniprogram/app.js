@@ -13,5 +13,11 @@ App({
     onShow: function () {
         // 从后台切回前台时检查连接，断线由状态中心自动重连
         unread.ensureConnected();
-    }
+    },
+    onLaunch: function () {
+      unread.ensureConnected();
+      wx.onNetworkStatusChange(function (res) {
+          if (res.isConnected) unread.ensureConnected();
+      });
+  },
 });

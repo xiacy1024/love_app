@@ -128,7 +128,7 @@ function loadHistoryPage(page, options) {
             return decorateChatItem(item, options.userId, options.peer);
         });
         if (!isMore) {
-            const list = mergePending(serverList, options.pending || []);
+          const list = mergePending(mergePending(serverList, options.live || []), options.pending || []);
             const patch = {};
             patch[keys.history] = list;
             patch[keys.hasMore] = result.hasMore;
