@@ -8,11 +8,11 @@
 
 用户信息展示和实时聊天
 
-实时聊天功能实现：实时信息会快速发布到redis，前端通过websocket服务注册获取，未读信息会标红点显示
+实时聊天功能实现：实时信息会快速发布到redis，前端通过websocket服务订阅获取，未读信息会标红点显示
 
 ## 功能演示
-
-
+https://github.com/xiacy1024/love_app/blob/master/love%20app%20demo.mp4
+<video src="[https://github.com/user-attachments/assets/xxxxxxxx-xxxx-xxxx](https://github.com/xiacy1024/love_app/blob/master/love%20app%20demo.mp4)" controls></video>
 ## 代码入口
 
 后端：service/main.py
