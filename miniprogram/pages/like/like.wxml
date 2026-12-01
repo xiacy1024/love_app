@@ -77,46 +77,11 @@
 
     <!-- 对话弹框 -->
     <view wx:if="{{chatOpen}}" class="chat-mask" catchtap="closeChat">
-        <view class="chat-panel" catchtap="noop">
-            <view class="chat-head">
-                <text class="chat-title">与 {{chatUser.name || '匿名'}} 的对话</text>
-                <text class="chat-close" catchtap="closeChat">×</text>
-            </view>
-
-            <view wx:if="{{chatLoading}}" class="chat-loading">加载中…</view>
-            <view wx:elif="{{chatHistory.length === 0}}" class="chat-empty">暂无历史对话，打个招呼吧</view>
-            <scroll-view wx:else scroll-y class="chat-list" scroll-into-view="{{chatScrollTo}}" bindscrolltoupper="loadEarlier" upper-threshold="50">
-                <view wx:if="{{chatLoadingEarlier}}" class="chat-page-tip">加载更早消息…</view>
-                <view wx:elif="{{!chatHasMore && chatHistory.length}}" class="chat-page-tip">没有更早的消息了</view>
-                <view id="{{item.anchor}}" class="chat-item {{item.isSelf ? 'chat-self' : 'chat-other'}}" wx:for="{{chatHistory}}" wx:key="id">
-                    <view wx:if="{{!item.isSelf}}" class="chat-avatar" style="background: {{item.avatarColor}}">
-                        <image wx:if="{{item.avatarUrl}}" class="chat-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-                        <text wx:else class="chat-avatar-text">{{item.avatarInitial}}</text>
-                    </view>
-                    <view class="chat-main">
-                        <text wx:if="{{item.timeText}}" class="chat-time">{{item.timeText}}</text>
-                        <text class="chat-bubble">{{item.contentText}}</text>
-                    </view>
-                    <view wx:if="{{item.isSelf}}" class="chat-avatar" style="background: {{item.avatarColor}}">
-                        <image wx:if="{{item.avatarUrl}}" class="chat-avatar-img" src="{{item.avatarUrl}}" mode="aspectFill"></image>
-                        <text wx:else class="chat-avatar-text">{{item.avatarInitial}}</text>
-                    </view>
-                </view>
-            </scroll-view>
-
-            <view class="chat-input-row">
-                <input
-                    class="chat-input"
-                    placeholder="说点什么…"
-                    value="{{chatInput}}"
-                    bindinput="onChatInput"
-                    bindconfirm="sendMessage"
-                    confirm-type="send"
-                    cursor-spacing="20" />
-                <view class="chat-send {{chatInput ? '' : 'chat-send-disabled'}}" catchtap="sendMessage">发送</view>
-            </view>
-            <text class="chat-tip">消息先显示在本地，发送接口对接后自动同步到服务端</text>
-        </view>
+    <chat-panel chatUser="{{chatUser}}" chatHistory="{{chatHistory}}" 
+                chatLoading="{{chatLoading}}" chatLoadingEarlier="{{chatLoadingEarlier}}"
+                chatHasMore="{{chatHasMore}}" chatScrollTo="{{chatScrollTo}}" 
+                bind:close="closeChat" bind:loadearlier="loadEarlier" bind:send="sendMessage"
+    />
     </view>
 
     <smart-chat-widget></smart-chat-widget>

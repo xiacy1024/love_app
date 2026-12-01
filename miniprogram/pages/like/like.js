@@ -271,9 +271,9 @@ const pageOptions = {
     },
 
     // 发送消息：本地即时展示 + 同步服务端；本地消息进 pending，避免被轮询冲掉
-    sendMessage: function () {
+    sendMessage: function (e) {
         const self = this;
-        const text = (this.data.chatInput || '').trim();
+        const text = (e.detail || '').trim();
         if (!text || !this.data.chatUser) return;
         const profile = wx.getStorageSync(PROFILE_KEY) || {};
         const message = decorateChatItem({

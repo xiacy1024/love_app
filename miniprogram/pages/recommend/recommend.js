@@ -1,4 +1,4 @@
-const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY } = require('../../utils/config');
+const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY, REALTIME_RECOMMEND } = require('../../utils/config');
 const api = require('../../utils/api');
 const auth = require('../../utils/auth');
 const preference = require('../../utils/preference');
@@ -47,6 +47,33 @@ function decorate(raw) {
         isVip: !!raw.vip && raw.vip !== '0',
         matchText: typeof raw.recommend_score === 'number' ? Math.round(raw.recommend_score * 100) + '%' : '0%',
         initial: (raw.name || '?').slice(0, 1)
+    });
+}
+
+// 实时推荐：后台每 30 秒刷新一次候选列表
+const REALTIME_REFRESH_INTERVAL = 30 * 1000;
+// 模拟接口耗时，用来体现"刷新是否完成"的状态；接入真实接口后可移除
+const REALTIME_MOCK_DELAY = 800;
+
+// Fisher-Yates 随机打乱，测试阶段用它模拟接口返回的新列表
+function shuffle(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+    }
+    return arr;
+}
+
+// 测试阶段的实时推荐接口：用当前列表随机 shuffle 作为返回结果。
+// 接入真实接口时，把这里替换成 api.getRecommendations(...) 即可，其余逻辑不用改。
+function fetchRealtimeList(currentList) {
+    return new Promise(function (resolve) {
+        setTimeout(function () {
+            resolve(shuffle(currentList));
+        }, REALTIME_MOCK_DELAY);
     });
 }
 
@@ -105,10 +132,62 @@ const pageOptions = {
         // 从资料页返回时刷新登录态展示，并同步 user_id 供后续调用
         this.setData({ loggedIn: auth.isLoggedIn()});
         tabBar.sync(this, 0);
+        this.startRealtimeRefresh();
+    },
+
+    onHide: function () {
+        // 离开本页暂停定时刷新，待采用的最新结果保留，回来后仍可使用
+        this.stopRealtimeRefresh();
+    },
+
+    onUnload: function () {
+        this.stopRealtimeRefresh();
+        this._pendingList = null;
+        this._refreshReady = false;
+    },
+
+    // ---------- 实时推荐 ----------
+    startRealtimeRefresh: function () {
+        if (!REALTIME_RECOMMEND || this._realtimeTimer) return;
+        const self = this;
+        this._realtimeTimer = setInterval(function () {
+            self.refreshRealtimeList();
+        }, REALTIME_REFRESH_INTERVAL);
+    },
+
+    stopRealtimeRefresh: function () {
+        if (this._realtimeTimer) {
+            clearInterval(this._realtimeTimer);
+            this._realtimeTimer = null;
+        }
+    },
+
+    // 后台刷新：结果先缓存，不打断用户正在看的卡片
+    refreshRealtimeList: function () {
+        if (!REALTIME_RECOMMEND || this._refreshing) return;
+        const current = this.data.list || [];
+        if (!current.length) return;
+
+        const self = this;
+        this._refreshing = true;
+        fetchRealtimeList(current).then(function (list) {
+            self._refreshing = false;
+            if (!REALTIME_RECOMMEND) return;
+            const decorated = (Array.isArray(list) ? list : []).map(decorate);
+            if (!decorated.length) return;
+            self._pendingList = decorated;
+            self._refreshReady = true;
+        }).catch(function () {
+            // 刷新失败时保留当前列表和上一次的待采用结果
+            self._refreshing = false;
+        });
     },
 
     loadList: function () {
         const self = this;
+        // 主动重载时清掉后台缓存，避免旧结果被误用
+        this._pendingList = null;
+        this._refreshReady = false;
         this.setData({ viewState: 'loading' });
         api.getRecommendations(this.data.preferredGender).then(function (list) {
             const rawList = Array.isArray(list) ? list : (list && Array.isArray(list.data) ? list.data : []);
@@ -155,16 +234,26 @@ const pageOptions = {
     },
 
     showAt: function (index) {
-        const list = this.data.list;
+        let list = this.data.list;
+        // 实时推荐：最近一次刷新已完成时，查看下一位切到最新结果；否则沿用当前列表
+        const adoptLatest = REALTIME_RECOMMEND && this._refreshReady
+            && this._pendingList && this._pendingList.length;
+        if (adoptLatest) {
+            list = this._pendingList;
+            this._pendingList = null;
+            this._refreshReady = false;
+        }
         if (!list.length) return;
         const next = (index + list.length) % list.length;
         const self = this;
-        this.setData({
+        const patch = {
             currentIndex: next,
             current: list[next],
             progressText: (next + 1) + ' / ' + list.length,
             switchClass: 'card-enter'
-        }, function () {
+        };
+        if (adoptLatest) patch.list = list;
+        this.setData(patch, function () {
             self.loadTags(list[next].id);
             setTimeout(function () {
                 self.setData({ switchClass: '' });

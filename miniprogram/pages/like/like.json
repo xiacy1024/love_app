@@ -2,6 +2,7 @@
   "navigationBarTitleText": "心动的人",
    "usingComponents": {
       "login-sheet": "/components/login-sheet/login-sheet",
-      "smart-chat-widget": "/components/smart-chat-widget/smart-chat-widget"
+      "smart-chat-widget": "/components/smart-chat-widget/smart-chat-widget",
+      "chat-panel": "/components/chat-panel/chat-panel"
    }
 }
