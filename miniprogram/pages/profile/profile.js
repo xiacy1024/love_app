@@ -92,12 +92,12 @@ const pageOptions = {
       }
       for (let i = 0; i < EDUCATIONS.length; i++) {
           if (EDUCATIONS[i].value === form.education) {
-              patch.genderIndex = i; patch.genderText = EDUCATIONS[i].text;
+              patch.educationIndex = i; patch.educationText = EDUCATIONS[i].text;
           }
       }
       for (let i = 0; i < INCOMES.length; i++) {
         if (INCOMES[i].value === form.income) {
-            patch.genderIndex = i; patch.genderText = INCOMES[i].text;
+            patch.incomeIndex = i; patch.incomeText = INCOMES[i].text;
         }
     }
       this.setData(patch);
@@ -231,12 +231,6 @@ const pageOptions = {
         }
         patch.errorText = '';
         this.setData(patch);
-    },
-
-    onVipChange: function (event) {
-        const checked = event.detail.value;
-        this.setData({ vipChecked: checked });
-        this.setField('vip', checked ? '1' : '');
     },
 
     chooseImage: function () {

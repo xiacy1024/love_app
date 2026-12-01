@@ -81,7 +81,7 @@ module.exports = {
       vip: '1'
   },
   {
-      bithday: '2000-09-09',
+      birthday: '2000-09-09',
       current_city: '成都',
       education: 2,
       gender: 1,

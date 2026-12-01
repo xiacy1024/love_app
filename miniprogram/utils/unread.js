@@ -81,14 +81,6 @@ function getUnreadMap() {
     return Object.assign({}, state.unread);
 }
 
-function getUnreadIds() {
-    return Object.keys(state.unread).map(Number);
-}
-
-function hasUnread() {
-    return Object.keys(state.unread).length > 0;
-}
-
 // 根据历史记录重建未读集合：receiver 是自己且 read != 1 的消息，其发送者即为未读会话
 function syncFromHistory(list, selfId) {
     const self = normalizeId(selfId);
@@ -104,11 +96,12 @@ function syncFromHistory(list, selfId) {
             next[String(sender)] = true;
         }
     });
-    // 合并 WebSocket 先收到、历史尚未落库的发送者
+    // 合并 WebSocket 先收到、历史尚未落库的发送者；合并后清掉，避免下次同步又被标回未读
     Object.keys(state.wsPending).forEach(function (key) {
         if (normalizeId(key) && normalizeId(key) !== self) {
             next[key] = true;
         }
+        delete state.wsPending[key];
     });
     state.unread = next;
     notify('history');
@@ -209,6 +202,8 @@ function connect(userId) {
     });
 
     socket.onClose(function () {
+        // 切换账号重连时，旧连接的异步 onClose 不应清掉新连接
+        if (state.socket !== socket) return;
         state.socket = null;
         clearHeartbeat();
         // 非主动断开时自动重连，覆盖小程序切后台/网络波动导致的断线
@@ -276,8 +271,6 @@ function reset() {
 module.exports = {
     subscribe: subscribe,
     getUnreadMap: getUnreadMap,
-    getUnreadIds: getUnreadIds,
-    hasUnread: hasUnread,
     syncFromHistory: syncFromHistory,
     markRead: markRead,
     connect: connect,

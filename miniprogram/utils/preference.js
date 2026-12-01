@@ -10,13 +10,8 @@ function setPreferredGender(gender) {
     wx.setStorageSync(GENDER_KEY, gender === 2 ? 2 : 1);
 }
 
-function clearPreferredGender() {
-    wx.removeStorageSync(GENDER_KEY);
-}
-
 module.exports = {
     GENDER_KEY: GENDER_KEY,
     getPreferredGender: getPreferredGender,
-    setPreferredGender: setPreferredGender,
-    clearPreferredGender: clearPreferredGender
+    setPreferredGender: setPreferredGender
 };

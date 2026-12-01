@@ -146,11 +146,6 @@ Component({
     methods: {
         noop: function () {},
 
-        refreshLogin: function () {
-            const visible = !!SMART_CHAT_ENABLED && !!authState.snapshot();
-            this.setData({ visible: visible });
-        },
-
         openSmartChat: function () {
             if (!this.data.visible) return;
             this.setData({ smartChatOpen: true, smartScrollTo: 'smart-welcome' });

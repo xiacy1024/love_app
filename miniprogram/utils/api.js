@@ -1,5 +1,5 @@
 
-const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
+const { API_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
 const authState = require('./auth-state');
 
 const ENDPOINTS = {
@@ -86,7 +86,7 @@ module.exports = {
 
     getRecommendations: function (gender) {
         // 男=1，女=2；未传时默认按男处理，保证 URL 始终带 gender 参数
-        const value = gender === 1 ? 1 : 2;
+        const value = gender === 2 ? 2 : 1;
         return requestJson(ENDPOINTS.recommend + '?gender=' + value, 'GET');
     },
 
@@ -171,8 +171,11 @@ module.exports = {
     },
 
     saveProfile: function (profile) {
-        wx.setStorageSync(PROFILE_KEY, profile);
-        return requestJson(ENDPOINTS.profile, 'POST', profile);
+        return requestJson(ENDPOINTS.profile, 'POST', profile).then(function (data) {
+            // 只有保存成功才更新本地缓存，避免失败时本地与服务端不一致
+            wx.setStorageSync(PROFILE_KEY, profile);
+            return data;
+        });
     },
 
     uploadImage: function (filePath) {

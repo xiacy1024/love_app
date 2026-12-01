@@ -1,6 +1,6 @@
 const api = require('./api');
 const authState = require('./auth-state');
-const { API_BASE_URL, PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
+const { PROFILE_KEY, LOGGED_IN_KEY, TOKEN_KEY } = require('./config');
 
 function isLoggedIn() {
     return wx.getStorageSync(LOGGED_IN_KEY, 0);
@@ -26,7 +26,7 @@ function login() {
     return new Promise(function (resolve, reject) {
         wx.login({
             success: function (res) {
-                const code = res.code || (API_BASE_URL ? '' : 'mock-code');
+                const code = res.code;
                 if (!code) {
                     reject(new Error('wx.login 未返回 code'));
                     return;
