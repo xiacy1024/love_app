@@ -16,5 +16,7 @@ module.exports = {
   TOKEN_KEY: 'auth_token',
   SMART_CHAT_ENABLED: smart_chat_enabled,
   SMART_CHAT_USER_KEY: 'smart_chat_selected_user',
+  SMART_CHAT_DETAIL_PENDING_KEY: 'smart_chat_detail_pending',
+  SMART_CHAT_DETAIL_FROM_KEY: 'smart_chat_detail_from',
   REALTIME_RECOMMEND: realtime_recommend
 };

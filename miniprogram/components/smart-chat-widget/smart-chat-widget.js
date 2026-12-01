@@ -1,4 +1,4 @@
-const { IMAGE_BASE_URL, SMART_CHAT_ENABLED, SMART_CHAT_USER_KEY } = require('../../utils/config');
+const { IMAGE_BASE_URL, SMART_CHAT_ENABLED, SMART_CHAT_USER_KEY, SMART_CHAT_DETAIL_PENDING_KEY, SMART_CHAT_DETAIL_FROM_KEY } = require('../../utils/config');
 const api = require('../../utils/api');
 const authState = require('../../utils/auth-state');
 
@@ -244,8 +244,20 @@ Component({
             const user = this.data.recommendList[index];
             if (!user || !user.raw) return;
             wx.setStorageSync(SMART_CHAT_USER_KEY, user.raw);
-            // 不关闭推荐弹窗：从详情页返回后仍停留在用户列表
-            wx.navigateTo({ url: '/pages/user-detail/user-detail' });
+            // 记录来源 tab，详情返回时回到用户原本所在的推荐列表弹窗
+            const pages = getCurrentPages();
+            let from = '/pages/chat/chat';
+            if (pages && pages.length) {
+                const route = '/' + pages[pages.length - 1].route;
+                if (route === '/pages/recommend/recommend' || route === '/pages/like/like'
+                    || route === '/pages/chat/chat' || route === '/pages/profile/profile') {
+                    from = route;
+                }
+            }
+            wx.setStorageSync(SMART_CHAT_DETAIL_FROM_KEY, from);
+            wx.setStorageSync(SMART_CHAT_DETAIL_PENDING_KEY, true);
+            // 详情由遇见页复用卡片渲染；tab 页实例保留，推荐弹窗状态不会丢失
+            wx.switchTab({ url: '/pages/recommend/recommend' });
         }
     }
 });

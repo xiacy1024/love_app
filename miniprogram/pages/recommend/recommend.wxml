@@ -5,7 +5,7 @@
             <text class="brand-sub">发现合适的人</text>
         </view>
         <view class="top-right">
-            <view class="preference-chip" bindtap="openGenderPicker">
+            <view wx:if="{{!smartDetail}}" class="preference-chip" bindtap="openGenderPicker">
                 <text class="preference-text">{{preferenceText || '选择性别'}}</text>
                 <text class="preference-arrow">›</text>
             </view>
@@ -36,7 +36,7 @@
     <block wx:elif="{{current}}">
         <view class="candidate-card {{switchClass}}">
             <view class="photo-wrap" bindtouchstart="onTouchStart" bindtouchend="onTouchEnd">
-                <image wx:if="{{current.image_url}}" class="photo" src="{{imageBaseUrl + current.image_url}}" mode="aspectFill"></image>
+                <image wx:if="{{current.fullImage || current.image_url}}" class="photo" src="{{current.fullImage || imageBaseUrl + current.image_url}}" mode="aspectFill"></image>
                 <view wx:else class="photo photo-placeholder">
                     <view class="placeholder-circle"></view>
                     <text class="placeholder-initial">{{current.initial}}</text>
@@ -54,13 +54,13 @@
                         <text class="meta-text">{{current.current_city}}</text>
                     </view>
                 </view>
-                <view class="next-btn" bindtap="nextCandidate">
+                <view wx:if="{{!smartDetail}}" class="next-btn" bindtap="nextCandidate">
                     <text class="next-icon">→</text>
                     <text class="next-label">下一位</text>
                 </view>
             </view>
 
-            <view class="swipe-hint" bindtap="nextCandidate">
+            <view wx:if="{{!smartDetail}}" class="swipe-hint" bindtap="nextCandidate">
                 <text>右滑或点击右上角按钮查看下一位</text>
             </view>
 
@@ -110,9 +110,11 @@
                 </view>
             </view>
         </view>
+
+        <view wx:if="{{smartDetail}}" class="smart-back-button" bindtap="backFromSmartDetail">返回推荐列表</view>
     </block>
 
-    <view class="floating-actions" wx:if="{{viewState === 'ready'}}">
+    <view class="floating-actions" wx:if="{{viewState === 'ready' && !smartDetail}}">
         <view class="action-btn action-dislike" bindtap="handleDislike">
             <text class="action-glyph">×</text>
             <text class="action-label">不看Ta</text>
@@ -124,6 +126,6 @@
     </view>
 
     <login-sheet show="{{showLogin}}" bind:login="handleLogin" bind:close="closeLogin"></login-sheet>
-    <gender-picker show="{{showGenderPicker}}" selected="{{preferredGender}}" required="{{genderRequired}}" bind:confirm="handleGenderConfirm" bind:close="closeGenderPicker"></gender-picker>
+    <gender-picker wx:if="{{!smartDetail}}" show="{{showGenderPicker}}" selected="{{preferredGender}}" required="{{genderRequired}}" bind:confirm="handleGenderConfirm" bind:close="closeGenderPicker"></gender-picker>
     <smart-chat-widget></smart-chat-widget>
 </view>

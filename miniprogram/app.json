@@ -3,7 +3,6 @@
     "pages/recommend/recommend",
     "pages/like/like",
     "pages/chat/chat",
-    "pages/user-detail/user-detail",
     "pages/profile/profile"
   ],
   "window": {

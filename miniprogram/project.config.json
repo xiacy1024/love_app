@@ -1,12 +1,7 @@
 {
   "description": "婚恋社交小程序 - 推荐与个人资料",
   "packOptions": {
-    "ignore": [
-      {
-        "value": ".workbuddy",
-        "type": "folder"
-      }
-    ],
+    "ignore": [],
     "include": []
   },
   "setting": {

@@ -4,51 +4,7 @@ const auth = require('../../utils/auth');
 const preference = require('../../utils/preference');
 const loginBehavior = require('../../utils/login-behavior');
 const tabBar = require('../../utils/tab-bar');
-
-const EDUCATION_TEXT = {
-    1: '高中及以下',
-    2: '大专',
-    3: '本科',
-    4: '硕士',
-    5: '博士'
-};
-
-const INCOME_TEXT = {
-    1: '5k 以下',
-    2: '5k-10k',
-    3: '10k-20k',
-    4: '20k-50k',
-    5: '50k 以上'
-};
-
-function calcAge(birthday) {
-    if (!birthday) return -1;
-    const parts = birthday.split('-');
-    if (parts.length < 3) return -1;
-    const year = Number(parts[0]);
-    if (!year) return -1;
-    const now = new Date();
-    let age = now.getFullYear() - year;
-    const month = Number(parts[1]);
-    const day = Number(parts[2]);
-    if (now.getMonth() + 1 < month || (now.getMonth() + 1 === month && now.getDate() < day)) {
-        age -= 1;
-    }
-    return age >= 0 && age < 120 ? age : -1;
-}
-
-function decorate(raw) {
-    const age = calcAge(raw.birthday);
-    return Object.assign({}, raw, {
-        ageText: age >= 0 ? age + ' 岁' : '保密',
-        genderText: raw.gender === 1 ? '男' : (raw.gender === 2 ? '女' : '保密'),
-        educationText: EDUCATION_TEXT[raw.education] || '未填写',
-        incomeText: INCOME_TEXT[String(raw.income)] || '未填写',
-        isVip: !!raw.vip && raw.vip !== '0',
-        matchText: typeof raw.recommend_score === 'number' ? Math.round(raw.recommend_score * 100) + '%' : '0%',
-        initial: (raw.name || '?').slice(0, 1)
-    });
-}
+const { decorateProfile } = require('../../utils/profile-display')
 
 // 实时推荐：后台每 30 秒刷新一次候选列表
 const REALTIME_REFRESH_INTERVAL = 30 * 1000;
@@ -173,7 +129,7 @@ const pageOptions = {
         fetchRealtimeList(current).then(function (list) {
             self._refreshing = false;
             if (!REALTIME_RECOMMEND) return;
-            const decorated = (Array.isArray(list) ? list : []).map(decorate);
+            const decorated = (Array.isArray(list) ? list : []).map(decorateProfile);
             if (!decorated.length) return;
             self._pendingList = decorated;
             self._refreshReady = true;
@@ -191,7 +147,7 @@ const pageOptions = {
         this.setData({ viewState: 'loading' });
         api.getRecommendations(this.data.preferredGender).then(function (list) {
             const rawList = Array.isArray(list) ? list : (list && Array.isArray(list.data) ? list.data : []);
-            const decorated = rawList.map(decorate);
+            const decorated = rawList.map(decorateProfile);
             if (!decorated.length) {
                 self.setData({ viewState: 'empty', list: [], current: null, progressText: '' });
                 return;
