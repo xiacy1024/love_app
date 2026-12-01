@@ -22,7 +22,8 @@ const state = {
     reconnectTimer: null,
     heartbeatTimer: null,
     manualClosed: false,
-    lastMessage: null
+    lastMessage: null,
+    activePeerId: null
 };
 function scheduleReconnect(userId) {
   if (state.reconnectTimer) clearTimeout(state.reconnectTimer);
@@ -263,8 +264,14 @@ function connect(userId) {
         const to = normalizeId(msg.to !== undefined ? msg.to : msg.receiver_id);
         const from = normalizeId(msg.from !== undefined ? msg.from : msg.sender_id);
         if (to && to === Number(state.selfId) && from && from !== Number(state.selfId)) {
-            state.wsPending[String(from)] = true;
-            markUnread(from, 'message');
+            state.messageTimes[String(from)] = Date.now();
+            if (from === state.activePeerId) {
+                // 当前正在查看该会话：直接置为已读，不亮红点
+                markRead(from, state.selfId).catch(function () {});
+            } else {
+                state.wsPending[String(from)] = true;
+                markUnread(from, 'message');
+            }
         }
     });
 
@@ -336,12 +343,25 @@ function reset() {
   state.retryCount = 0;
   state.lastSeenId = 0;
   state.messageTimes = {};
+  state.activePeerId = null;
     disconnect();
     state.unread = {};
     state.wsPending = {};
     state.lastMessage = null;
     state.selfId = null;
     notify('reset');
+}
+
+// 登记/清除当前正在查看的会话，用于 WS 新消息不亮红点
+function setActivePeer(senderId) {
+    state.activePeerId = normalizeId(senderId);
+}
+
+function clearActivePeer(senderId) {
+    const id = normalizeId(senderId);
+    if (id === null || state.activePeerId === id) {
+        state.activePeerId = null;
+    }
 }
 
 module.exports = {
@@ -354,4 +374,6 @@ module.exports = {
     disconnect: disconnect,
     reset: reset,
     subscribeMessage: subscribeMessage,
+    setActivePeer: setActivePeer,
+    clearActivePeer: clearActivePeer
 };

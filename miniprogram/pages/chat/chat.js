@@ -158,24 +158,24 @@ const pageOptions = {
             const unreadMap = unread.getUnreadMap();
             // 喜欢列表仅用于补充对方头像/姓名，失败时退回用 id 占位
             return api.getLikes(userId).then(function (likes) {
-              if (token !== self._sessionToken) return;
-              const likeList = Array.isArray(likes) ? likes : (likes && Array.isArray(likes.data) ? likes.data : []);
-              const peerMap = {};
-              likeList.forEach(function (user) { peerMap[String(user.id)] = user; });
-              self._peerMap = peerMap;
-              const sessions = chatPanel.applyUnread(buildSessions(list, userId, peerMap), unreadMap);
-              self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
-          }).catch(function () {
-              if (token !== self._sessionToken) return;
-              self._peerMap = {};
-              const sessions = chatPanel.applyUnread(buildSessions(list, userId, {}), unreadMap);
-              self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
-          });
-      }).catch(function () {
-          if (token !== self._sessionToken) return;
-          self.setData({ viewState: 'error' });
-      });
-  },
+                if (token !== self._sessionToken) return;
+                const likeList = Array.isArray(likes) ? likes : (likes && Array.isArray(likes.data) ? likes.data : []);
+                const peerMap = {};
+                likeList.forEach(function (user) { peerMap[String(user.id)] = user; });
+                self._peerMap = peerMap;
+                const sessions = chatPanel.applyUnread(buildSessions(list, userId, peerMap), unreadMap);
+                self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
+            }).catch(function () {
+                if (token !== self._sessionToken) return;
+                self._peerMap = {};
+                const sessions = chatPanel.applyUnread(buildSessions(list, userId, {}), unreadMap);
+                self.setData({ viewState: sessions.length ? 'ready' : 'empty', sessions: sessions });
+            });
+        }).catch(function () {
+            if (token !== self._sessionToken) return;
+            self.setData({ viewState: 'error' });
+        });
+    },
 
     onRetry: function () {
         this.loadSessions();
@@ -199,6 +199,7 @@ const pageOptions = {
         });
         this.loadDetailPage(null);
         // 打开会话即视为已读：通知后端并清除会话/Tab 上的红点
+        this.activePeerId = peerId
         unread.markRead(peerId, selfId).catch(function () {});
     },
 

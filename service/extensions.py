@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 上传大小上限 10MB
 
 
-@app.errorhandler(Exception)
+#@app.errorhandler(Exception)
 def handle_error(error):
     """兜底错误处理：框架级异常也统一返回 {code, message, data}，避免 HTML 500。"""
     if isinstance(error, HTTPException):
@@ -223,8 +223,8 @@ def send_message():
     # 带上数据库真实 id/create_time：前端去重与锚点定位可直接使用
     message = {
         "id": msg_id,
-        "from": sender_id,
-        "to": receiver_id,
+        "sender_id": sender_id,
+        "receiver_id": receiver_id,
         "content": content,
         "time": create_time,
         "create_time": create_time,

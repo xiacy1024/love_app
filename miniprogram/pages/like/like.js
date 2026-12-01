@@ -37,13 +37,21 @@ const pageOptions = {
                 list: chatPanel.applyUnread(self.data.list || [], payload.unread)
             });
         });
+        this._unsubLive = unread.subscribeMessage(function (msg) {
+          self._onLiveMessage(msg);
+      });
     },
 
     onUnload: function () {
+        unread.clearActivePeer();
         if (this._unsubUnread) {
             this._unsubUnread();
             this._unsubUnread = null;
         }
+        if (this._unsubLive) {
+          this._unsubLive();
+          this._unsubLive = null;
+      }
     },
 
     onShow: function () {
@@ -58,6 +66,25 @@ const pageOptions = {
         }
     },
 
+    onHide: function () {
+        unread.clearActivePeer();
+    },
+
+    _onLiveMessage: function (msg) {
+      const selfId = Number((wx.getStorageSync(PROFILE_KEY) || {}).user_id);
+      const from = Number(msg.from !== undefined ? msg.from : msg.sender_id);
+      const to = Number(msg.to !== undefined ? msg.to : msg.receiver_id);
+      if (!from || to !== selfId) return;
+      if (!this.data.chatOpen || from !== this._chatTargetId) return;
+
+      const item = chatPanel.decorateChatItem(msg, selfId, this.data.chatUser || { id: from });
+      if (!this._liveChat) this._liveChat = [];
+      this._liveChat.push(item);
+      this.setData({
+          chatHistory: chatPanel.mergePending(this.data.chatHistory || [], [item]),
+          chatScrollTo: item.anchor
+      });
+  },
     afterLogin: function () {
         this.onShow();
     },
@@ -115,7 +142,9 @@ const pageOptions = {
         const user = this.data.list.filter(function (item) { return Number(item.id) === id; })[0];
         if (!user) return;
         this._chatTargetId = user.id;
+        unread.setActivePeer(user.id);
         this._pendingMessages = [];
+        this._liveChat = [];
         this.setData({
             chatOpen: true,
             chatUser: user,
@@ -135,42 +164,57 @@ const pageOptions = {
 
     closeChat: function () {
         this._chatTargetId = null;
+        unread.clearActivePeer();
         this._pendingMessages = [];
         this.setData({ chatOpen: false, chatUser: null, chatHistory: [], chatInput: '', chatScrollTo: '', chatHasMore: true, chatLoadingEarlier: false });
+        this._liveChat = [];
     },
 
     // 发送消息：本地即时展示 + 同步服务端；本地消息进 pending，避免被轮询冲掉
     sendMessage: function (e) {
-        const self = this;
-        const text = (e.detail || '').trim();
-        if (!text || !this.data.chatUser) return;
-        const profile = wx.getStorageSync(PROFILE_KEY) || {};
-        const message = chatPanel.decorateChatItem({
-            id: 'local_' + Date.now(),
-            sender_id: profile.user_id,
-            content: text,
-            create_time: ''
-        }, profile.user_id, this.data.chatUser);
-        if (!this._pendingMessages) this._pendingMessages = [];
-        this._pendingMessages.push(message);
-        this.setData({
-            chatHistory: chatPanel.mergePending(this.data.chatHistory, [message]),
-            chatInput: '',
-            chatScrollTo: message.anchor
-        });
-        api.sendMessage(profile.user_id, this.data.chatUser.id, text).then(function () {
-            // 发送成功：清掉 pending 里该条，让轮询拉回服务端真实记录（带 id/时间）
-            self._pendingMessages = (self._pendingMessages || []).filter(function (item) {
-                return item.id !== message.id;
-            });
-            if (self._chatTargetId !== null && self._chatTargetId !== undefined && self.data.chatOpen) {
-                self.loadChatHistory(self._chatTargetId, false);
-            }
-        }).catch(function (error) {
-            console.error('发送消息失败', error);
-            wx.showToast({ title: '发送失败', icon: 'none' });
-        });
-    },
+      const self = this;
+      const text = (e.detail || '').trim();
+      if (!text || !this.data.chatUser) return;
+      const profile = wx.getStorageSync(PROFILE_KEY) || {};
+      const selfId = Number(profile.user_id);
+      const peerId = Number(this.data.chatUser.id);
+      const message = chatPanel.decorateChatItem({
+          id: 'local_' + Date.now(),
+          sender_id: selfId,
+          content: text,
+          create_time: ''
+      }, selfId, this.data.chatUser);
+
+      if (!this._pendingMessages) this._pendingMessages = [];
+      this._pendingMessages.push(message);
+      this.setData({
+          chatHistory: chatPanel.mergePending(this.data.chatHistory, [message]),
+          chatInput: '',
+          chatScrollTo: message.anchor
+      });
+
+      api.sendMessage(selfId, peerId, text).then(function (serverMsg) {
+          self._pendingMessages = (self._pendingMessages || []).filter(function (item) {
+              return item.id !== message.id;
+          });
+          if (self._chatTargetId !== peerId || !self.data.chatOpen) return;
+          // 后端 /api/send_message 已返回真实 id/create_time，直接替换，不再查历史
+          if (serverMsg && serverMsg.id !== undefined) {
+              const real = chatPanel.decorateChatItem(serverMsg, selfId, self.data.chatUser);
+              const list = (self.data.chatHistory || []).map(function (item) {
+                  return item.id === message.id ? real : item;
+              });
+              const finalList = list.some(function (i) { return String(i.id) === String(real.id); })
+                  ? list
+                  : chatPanel.mergePending(list, [real]);
+              self.setData({ chatHistory: finalList, chatScrollTo: real.anchor });
+          } else {
+              self.loadChatHistory(self._chatTargetId, false);
+          }
+      }).catch(function () {
+          wx.showToast({ title: '发送失败', icon: 'none' });
+      });
+  },
 
     // 历史对话分页：more=false 取最新一页（打开/发送后刷新），more=true 向上取更早一页
     loadChatHistory: function (targetId, showLoading, more) {
