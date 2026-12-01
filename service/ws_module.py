@@ -77,13 +77,15 @@ def get_chat_latest(ws, receiver_id):
     try:
         # 非阻塞轮询：最长阻塞 1 秒，无消息时也能检查心跳与断连，避免 pubsub 泄漏
         while not closed.is_set():
+            if time.time() - last_ping >= HEARTBEAT_SEC:
+                ws.send(json.dumps({'type': 'ping'}, ensure_ascii=False))
+                last_ping = time.time()
+
             msg = pubsub.get_message(timeout=POLL_TIMEOUT_SEC)
             if msg and msg['type'] == 'message':
                 ws.send(msg['data'])   # 发送失败会抛异常，由下方统一处理
                 continue
-            if time.time() - last_ping >= HEARTBEAT_SEC:
-                ws.send(json.dumps({'type': 'ping'}, ensure_ascii=False))
-                last_ping = time.time()
+
     except Exception as e:
         # 客户端断连属于正常情况，用 debug/info 级别，避免刷屏；真异常用 warning
         if isinstance(e, (ConnectionResetError, BrokenPipeError, ConnectionError)):

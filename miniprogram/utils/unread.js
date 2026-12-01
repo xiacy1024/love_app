@@ -182,8 +182,8 @@ function connect(userId) {
             return;
         }
         if (!msg) return;
+        armHeartbeat(socket);
         if (msg.type === 'ping') {
-            armHeartbeat(socket);
             // 回 pong 让服务端读线程确认连接存活；心跳本身不标记为未读
             try { socket.send({ data: JSON.stringify({ type: 'pong' }) }); } catch (error) {}
             return;

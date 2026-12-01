@@ -96,9 +96,8 @@ NULL_VIP = 0.25
 EDU_WEIGHTS = [6, 22, 46, 20, 6]        # 1 高中以下 / 2 大专 / 3 本科 / 4 硕士 / 5 博士
 INCOME_WEIGHTS = [15, 35, 35, 15]       # 1 5000以下 / 2 5000-1万 / 3 1万-3万 / 4 3万-10万
 
-# 图片目录基于脚本所在位置解析，不再依赖运行时的工作目录
-_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-IMAGE_DIR = os.path.normpath(os.path.join(_BASE_DIR, "..", "..", "..", "work", "images"))
+from base_utils import get_abs_path
+IMAGE_DIR = get_abs_path("../../../work/images")
 
 
 def get_image_list():

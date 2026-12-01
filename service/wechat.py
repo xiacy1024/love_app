@@ -51,11 +51,17 @@ def code_to_openid(code: str) -> dict:
         )
         return {"user_id": user_id, "token": issue_token(user_id)}
     else:
-        profile_row = get_profile_by_userid(result[0][0])[0]
-        profile = dict(profile_row)
-        profile["user_id"] = profile["id"]
-        profile["token"] = issue_token(profile["user_id"])
-        return profile
+        user_id = result[0][0]
+        profile_res = get_profile_by_userid(user_id)
+        if len(profile_res) == 1:
+            profile_row = get_profile_by_userid(result[0][0])[0]
+            profile = dict(profile_row)
+            profile["user_id"] = profile["id"]
+            profile["token"] = issue_token(profile["user_id"])
+            return profile
+        else:
+            insert_data_by_sql("insert into user_profile (id) values (?)", (user_id,))
+            return {"user_id": user_id, "token": issue_token(user_id)}
 
 
 @wechat_bp.route('/login', methods=['POST'])

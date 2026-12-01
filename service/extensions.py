@@ -205,7 +205,7 @@ def get_user_chat_list():
 @app.route('/api/send_message', methods=['POST'])
 def send_message():
     body = request.get_json(silent=True) or {}
-    sender_id = g.current_user_id
+    sender_id = body.get("sender_id")
     receiver_id = body.get("receiver_id")
     content = body.get("content")
     if not content or not receiver_id:
