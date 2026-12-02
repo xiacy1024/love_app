@@ -15,6 +15,8 @@ https://github.com/xiacy1024/love_app/blob/master/love%20app%20demo.mp4
 <video src="[https://github.com/user-attachments/assets/xxxxxxxx-xxxx-xxxx](https://github.com/xiacy1024/love_app/blob/master/love%20app%20demo.mp4)" controls></video>
 ## 代码入口
 
+用户初始化：service/init.py
+
 后端：service/main.py
 
 启动脚本：gunicorn --worker-class eventlet -w 1 main:app
