@@ -24,7 +24,7 @@
                     </view>
                 </view>
                 <view class="smart-head-actions">
-                    <view class="find-partner-btn" catchtap="openRecommendations">找对象</view>
+                    <view class="find-partner-btn" catchtap="openRecommendations">遇见TA</view>
                     <text class="smart-close" catchtap="closeSmartChat">×</text>
                 </view>
             </view>

@@ -1,33 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
 
-字段顺序严格对齐建表语句：
-    id, gender, name, birthday, height, education, school, job,
-    income, current_city, image_url, self_intro, vip
 
-约定：
-- 年龄不单独建列（建表语句里没有 age 字段），统一用 birthday 落在「今天满 18~35 周岁」的区间，
-  脚本内会回算周岁并断言校验。
-- image_url 一律留空（按要求不要图片）。
-- 建表时未加 NOT NULL 的字段（education / school / job / income / current_city /
-  image_url / self_intro / vip）按不同比例随机留空。
-- education、gender、income 都按注释里的数字编码存：education 1~5，income 1~4（TEXT 列存 '1'~'4'）。
-
-"""
-
-import itertools
 import os
 import random
 from datetime import date
 
 import pandas as pd
 
-# ---------------- 配置 ----------------
-SEED = 2026                      # 固定随机种子，保证每次生成结果可复现
-MALE_N = 60                  # 男生条数
-FEMALE_N = 200                  # 女生条数
-ADD_AGE_COLUMN = False           # True 时额外输出 age 列（方便人工核对，导入前需删掉该列）
+SEED = 2026
+MALE_N = 60
+FEMALE_N = 200
 
 MIN_AGE, MAX_AGE = 18, 35
 
@@ -98,7 +81,6 @@ INCOME_WEIGHTS = [15, 35, 35, 15]       # 1 5000以下 / 2 5000-1万 / 3 1万-3�
 
 from base_utils import get_abs_path
 IMAGE_DIR = get_abs_path("../../../work/images")
-
 
 def get_image_list():
     female_image_list = os.listdir(os.path.join(IMAGE_DIR, "female"))
@@ -383,11 +365,6 @@ def generate_user_profile(user_profile_path):
         df[col] = df[col].astype("Int64")
 
     age = exact_age(df["birthday"], TODAY)
-
-    # 可选附带 age 列，方便人工核对生日是否真的在 18~35
-    if ADD_AGE_COLUMN:
-        df["age"] = age
-
     df.to_csv(user_profile_path, index=False, encoding="utf-8-sig", na_rep="")   # utf-8-sig：Excel 打开不乱码
 
     # ------------------- 自检 -------------------

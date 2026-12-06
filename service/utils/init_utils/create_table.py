@@ -96,6 +96,18 @@ create_token_sql = """
     )
 """
 
+create_user_preference = """
+    CREATE TABLE IF NOT EXISTS user_preference(
+        user_id                    TEXT PRIMARY KEY,
+        personality_prefered       TEXT,
+        personality_not_prefered   TEXT,
+        hobby_prefered             TEXT,
+        age                        TEXT,
+        education                  TEXT,
+        income                     TEXT
+    )
+"""
+
 create_token_index_sql = """
     CREATE INDEX IF NOT EXISTS auth_token_user
         ON auth_token(user_id)
@@ -124,3 +136,4 @@ def init_create_table():
     execute_sql(create_auth_wechat_index_sql)
     execute_sql(create_token_sql)
     execute_sql(create_token_index_sql)
+    execute_sql(create_user_preference)

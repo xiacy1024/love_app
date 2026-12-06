@@ -10,8 +10,9 @@ const ENDPOINTS = {
     upload: '/upload_image',
     like: '/get_like_list',
     chatHistory: '/get_chat_history',
-    smartChat: '/smart_chat',
+    smartChat: '/smart_chat/chat',
     sendMessage: '/send_message',
+    smartChatPreference: '/smart_chat/chat_preference',
     setRead: '/set_read',
     userTag: '/user_tag'
 };
@@ -120,15 +121,8 @@ module.exports = {
         });
     },
 
-    // 智能对话：把用户输入和当前会话上下文交给服务端，返回智能助手回复
-    sendSmartChatMessage: function (message, history) {
-        return requestJson(ENDPOINTS.smartChat, 'POST', {
-            message: message,
-            history: history || []
-        });
-    },
 
-    // 发送消息：参数与后端 /api/send_message 对齐
+
     sendMessage: function (senderId, receiverId, content) {
         return requestJson(ENDPOINTS.sendMessage, 'POST', {
             sender_id: senderId,
@@ -206,6 +200,21 @@ module.exports = {
           '&after_id=' + (afterId || 0) + '&limit=' + (limit || 50);
       return requestJson(path).then(function (res) {
           return (res && Array.isArray(res.list)) ? res.list : [];
-      });
-  },
+        });
+      },
+    smartChatPreference: function(histChatList, userPreference){
+        const payload = {
+          'target_gender': 3 - (wx.getStorageSync(PROFILE_KEY) || {}).gender,
+          'hist_chat_list': histChatList,
+          'user_preference': userPreference
+        };
+        return requestJson(ENDPOINTS.smartChatPreference, 'POST', payload);
+      },
+    smartChat: function (histChatList, userPreference) {
+        return requestJson(ENDPOINTS.smartChat, 'POST', {
+          'target_gender': 3 - (wx.getStorageSync(PROFILE_KEY) || {}).gender,
+          'hist_chat_list': histChatList, 
+          'user_preference': userPreference
+        });
+    },
 };

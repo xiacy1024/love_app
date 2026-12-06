@@ -1,14 +1,14 @@
 const { IMAGE_BASE_URL, SMART_CHAT_ENABLED, SMART_CHAT_USER_KEY, SMART_CHAT_DETAIL_PENDING_KEY, SMART_CHAT_DETAIL_FROM_KEY } = require('../../utils/config');
 const api = require('../../utils/api');
 const authState = require('../../utils/auth-state');
+const {calcAge} = require('../../utils/profile-display')
 
 const AVATAR_COLORS = ['#e05a73', '#6c8cd5', '#4aa58c', '#d99a4e', '#9674c4', '#d46a6a'];
 
-// 名称与文案集中在这里，想换成「心动顾问」等叫法时只改这一处
 const BRAND = {
-    name: 'AI红娘',
+    name: '心动红娘',
     entrySub: '帮你牵线',
-    welcome: '嗨，我是 AI 红娘。想找什么样的人？跟我说说，我帮你留意～',
+    welcome: '嗨，我是心动红娘。想找什么样的人？跟我说说，我帮你留意～',
     subtitle: '聊聊你的期待，我来帮你牵线',
     placeholder: '说说你的择偶小期待…',
     typing: '红娘正在认真想…',
@@ -24,42 +24,12 @@ function avatarColor(id) {
     return AVATAR_COLORS[Math.abs(n) % AVATAR_COLORS.length];
 }
 
-function calcAge(birthday) {
-    if (!birthday) return -1;
-    const parts = String(birthday).split('-');
-    if (parts.length < 3) return -1;
-    const year = Number(parts[0]);
-    if (!year) return -1;
-    const now = new Date();
-    let age = now.getFullYear() - year;
-    const month = Number(parts[1]);
-    const day = Number(parts[2]);
-    if (now.getMonth() + 1 < month || (now.getMonth() + 1 === month && now.getDate() < day)) {
-        age -= 1;
-    }
-    return age >= 0 && age < 120 ? age : -1;
-}
 
 function fullAvatarUrl(image) {
     if (!image) return '';
     const value = String(image);
     if (/^(https?:|data:|\/)/.test(value)) return value;
     return IMAGE_BASE_URL + value;
-}
-
-// 智能对话返回的 data 可能是字符串，也可能是 { reply/content/message/answer/text }
-function parseSmartReply(data) {
-    if (typeof data === 'string') return data.trim();
-    if (data && typeof data === 'object') {
-        const keys = ['reply', 'content', 'message', 'answer', 'text', 'response'];
-        for (let i = 0; i < keys.length; i++) {
-            if (typeof data[keys[i]] === 'string' && data[keys[i]].trim()) {
-                return data[keys[i]].trim();
-            }
-        }
-        if (typeof data.data === 'string') return data.data.trim();
-    }
-    return '';
 }
 
 function fallbackSmartReply(message) {
@@ -91,14 +61,12 @@ function decorateRecommendation(raw) {
 
 Component({
     data: {
-        visible: false,
+        visible: SMART_CHAT_ENABLED,
         brand: BRAND,
+        userPreference: {},
         smartChatOpen: false,
-        smartMessages: [{
-            id: 'smart-welcome',
-            isSelf: false,
-            content: BRAND.welcome
-        }],
+        smartMessages: [],
+        smartDialogueReady: false,
         smartInput: '',
         smartSending: false,
         smartScrollTo: '',
@@ -114,6 +82,7 @@ Component({
             this._unsubAuth = authState.subscribe(function (loggedIn) {
                 const visible = !!SMART_CHAT_ENABLED && !!loggedIn;
                 if (!visible) {
+                    self.resetSmartDialogue();
                     self.setData({
                         visible: false,
                         smartChatOpen: false,
@@ -138,6 +107,7 @@ Component({
             const visible = !!SMART_CHAT_ENABLED && !!authState.snapshot();
             this.setData({ visible: visible });
             if (!visible) {
+                this.resetSmartDialogue();
                 this.setData({ smartChatOpen: false, recommendOpen: false });
             }
         }
@@ -148,7 +118,12 @@ Component({
 
         openSmartChat: function () {
             if (!this.data.visible) return;
-            this.setData({ smartChatOpen: true, smartScrollTo: 'smart-welcome' });
+            this.setData({ smartChatOpen: true });
+            this.appendSmartMessage(BRAND.welcome, false);
+            if (!this.data.smartDialogueReady) {
+                // 系统先调用接口生成对话，作为 smart-list 的第一条消息
+                this.setData({ smartDialogueReady: true });
+            }
         },
 
         closeSmartChat: function () {
@@ -159,12 +134,22 @@ Component({
             this.setData({ smartInput: event.detail.value || '' });
         },
 
-        appendSmartMessage: function (content, isSelf, isDemo) {
+        // 退出登录/入口隐藏时清空会话，下次进入由接口重新生成开场对话
+        resetSmartDialogue: function () {
+            this.setData({
+                smartMessages: [],
+                smartInput: '',
+                smartSending: false,
+                smartScrollTo: '',
+                smartDialogueReady: false
+            });
+        },
+
+        appendSmartMessage: function (content, isSelf) {
             const message = {
                 id: smartMessageId(),
                 isSelf: !!isSelf,
-                content: content || '',
-                isDemo: !!isDemo
+                content: content || ''
             };
             this.setData({
                 smartMessages: this.data.smartMessages.concat([message]),
@@ -179,26 +164,25 @@ Component({
             if (!text) return;
 
             const userMessage = { id: smartMessageId(), isSelf: true, content: text };
-            const messages = this.data.smartMessages.concat([userMessage]);
-            const history = messages
-                .filter(function (item) { return item.id !== 'smart-welcome'; })
-                .map(function (item) {
-                    return { role: item.isSelf ? 'user' : 'assistant', content: item.content };
-                });
-            const self = this;
             this.setData({
-                smartMessages: messages,
+                smartMessages: this.data.smartMessages.concat([userMessage]),
                 smartInput: '',
                 smartSending: true,
-                smartScrollTo: userMessage.id
+                smartScrollTo: userMessage.id,
+                smartAnswer: text
             });
-
-            api.sendSmartChatMessage(text, history).then(function (data) {
-                const reply = parseSmartReply(data) || BRAND.replyFallback;
-                self.appendSmartMessage(reply, false, false);
+            const self = this;
+            const smartHistoryList = this.data.smartMessages.map(function (item){
+                return item.isSelf ? "用户：" + item.content : BRAND.name + ": " + item.content
+            }).slice(-20);
+            const userPreference = this.data.userPreference || {};
+            api.smartChatPreference(smartHistoryList.slice(-2), userPreference).then(function(data){
+                self.setData({ userPreference: data });
+            }).catch(function () {});
+            api.smartChat(smartHistoryList, userPreference).then(function (data) {
+                self.appendSmartMessage(data, false);
             }).catch(function () {
-                // 后端 /api/smart_chat 未接入时保留可演示的回复，接入成功后会自动走真实接口
-                self.appendSmartMessage(fallbackSmartReply(text), false, true);
+                self.appendSmartMessage(fallbackSmartReply(text), false);
             });
         },
 
