@@ -12,7 +12,7 @@ module.exports = {
   LOGGED_IN_KEY: 'logged_in',
   TOKEN_KEY: 'auth_token',
   SMART_CHAT_ENABLED: true,
-  SMART_CHAT_USER_KEY: 'smart_chat_selected_user',
+  DETAIL_USER_KEY: 'detail_user_selected',
   SMART_CHAT_DETAIL_PENDING_KEY: 'smart_chat_detail_pending',
   SMART_CHAT_DETAIL_FROM_KEY: 'smart_chat_detail_from',
   REALTIME_RECOMMEND: false

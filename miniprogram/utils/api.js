@@ -89,7 +89,10 @@ function getTargetGender(){
 }
 
 module.exports = {
-
+    //遇见列表
+    getRecommendations: function(){
+        return requestJson(ENDPOINTS.recommend + '?gender=' + wx.getStorageSync('preferred_gender'), 'GET')
+    },
     // 心动列表
     getLikes: function (userId) {
         return requestJson(ENDPOINTS.like + '?user_id=' + userId, 'GET');

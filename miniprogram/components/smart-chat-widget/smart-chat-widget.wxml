@@ -50,7 +50,6 @@
         </view>
     </view>
 
-    <!-- 推荐用户列表弹窗：只展示头像、年龄、性别 -->
     <view wx:if="{{recommendOpen}}" class="rec-mask" catchtap="closeRecommendations">
         <view class="rec-panel" catchtap="noop">
             <view class="rec-head">

@@ -3,6 +3,9 @@ const unread = require('./utils/unread');
 App({
     globalData: {
         appName: '遇见',
+        recommendPage: 'pages/recommend/recommend',
+        fromPage: 'pages/recommend/recommend',
+        recommendPending: false
     },
 
     onLaunch: function () {
@@ -20,4 +23,26 @@ App({
           if (res.isConnected) unread.ensureConnected();
       });
   },
+   setRecommendPending: function (pending) {
+      this.globalData.recommendPending = pending;
+  },
+  switchRecommendPage: function(){
+    this.setfromPage()
+    this.setRecommendPending(true)
+    console.log("qqqqq", this.globalData.fromPage)
+    const recommendPageRoute = this.globalData.recommendPage
+    const pages = getCurrentPages();
+    const recommendPage = pages.find(p => p.route === recommendPageRoute)
+    if (recommendPage) {
+        recommendPage.setPendingState()
+      }
+      else{
+          wx.switchTab({ url: '/'+recommendPageRoute })
+       };
+  },
+    setfromPage: function(){
+       const pages = getCurrentPages();
+       const app = getApp()
+       app.globalData.fromPage = (pages && pages.length) ? pages[pages.length - 1].route : app.globalData.recommendPage;
+    }
 });

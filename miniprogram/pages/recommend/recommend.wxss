@@ -437,8 +437,7 @@
     color: #ffffff;
 }
 
-/* 智能对话推荐用户详情态的返回按钮 */
-.smart-back-button {
+.back-button {
     margin-top: 40rpx;
     padding: 24rpx 0;
     border-radius: 44rpx;
@@ -449,6 +448,6 @@
     text-align: center;
 }
 
-.smart-back-button:active {
+.back-button:active {
     background: #c94d65;
 }

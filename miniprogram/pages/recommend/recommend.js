@@ -1,4 +1,4 @@
-const { API_BASE_URL, IMAGE_BASE_URL, PROFILE_KEY, REALTIME_RECOMMEND } = require('../../utils/config');
+const { DETAIL_USER_KEY, IMAGE_BASE_URL, PROFILE_KEY, REALTIME_RECOMMEND } = require('../../utils/config');
 const api = require('../../utils/api');
 const auth = require('../../utils/auth');
 const preference = require('../../utils/preference');
@@ -85,7 +85,7 @@ const pageOptions = {
     },
 
     onShow: function () {
-        // 从资料页返回时刷新登录态展示，并同步 user_id 供后续调用
+        this.setPendingState();
         this.setData({ loggedIn: auth.isLoggedIn()});
         tabBar.sync(this, 0);
         this.startRealtimeRefresh();
@@ -100,6 +100,25 @@ const pageOptions = {
         this.stopRealtimeRefresh();
         this._pendingList = null;
         this._refreshReady = false;
+    },
+
+    setPendingState: function(){
+      const app = getApp()
+      //app.globalData.recommendPending = false
+      var raw = wx.getStorageSync(DETAIL_USER_KEY);
+      
+      this.setData({
+          pendingState: app.globalData.recommendPending,
+          viewState: 'ready',
+          current: raw ? decorateProfile(raw) : this.data.current
+      });
+    },
+    backFromDetail: function(){
+      const app = getApp()
+      app.globalData.recommendPending = false
+      this.setData({pendingState: false})
+      console.log("aaaaa", app.globalData.fromPage)
+      wx.switchTab({url: "/" + app.globalData.fromPage})
     },
 
     // ---------- 实时推荐 ----------
@@ -145,24 +164,27 @@ const pageOptions = {
         this._pendingList = null;
         this._refreshReady = false;
         this.setData({ viewState: 'loading' });
-        api.getRecommendations(this.data.preferredGender).then(function (list) {
-            const rawList = Array.isArray(list) ? list : (list && Array.isArray(list.data) ? list.data : []);
-            const decorated = rawList.map(decorateProfile);
-            if (!decorated.length) {
-                self.setData({ viewState: 'empty', list: [], current: null, progressText: '' });
-                return;
-            }
-            self.setData({
-                viewState: 'ready',
-                list: decorated,
-                currentIndex: 0,
-                current: decorated[0],
-                progressText: '1 / ' + decorated.length
+        if (!this.data.pendingState){
+            api.getRecommendations(this.data.preferredGender)
+            .then(function (list) {
+                const rawList = Array.isArray(list) ? list : (list && Array.isArray(list.data) ? list.data : []);
+                const decorated = rawList.map(decorateProfile);
+                if (!decorated.length) {
+                    self.setData({ viewState: 'empty', list: [], current: null, progressText: '' });
+                    return;
+                }
+                self.setData({
+                    viewState: 'ready',
+                    list: decorated,
+                    currentIndex: 0,
+                    current: decorated[0],
+                    progressText: '1 / ' + decorated.length
+                });
+                self.loadTags(decorated[0].id);
+            }).catch(function () {
+                self.setData({ viewState: 'error' });
             });
-            self.loadTags(decorated[0].id);
-        }).catch(function () {
-            self.setData({ viewState: 'error' });
-        });
+          }
     },
 
     // 按当前候选人 id 拉取标签；token 防止快速切换时旧请求覆盖新结果
