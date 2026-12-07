@@ -2,7 +2,7 @@
 import csv
 import random
 
-from base_utils import personal_tag_list, hobby_tag_list
+from base_utils import personality_tag_list, hobby_tag_list
 
 def calculate_bm25_score(tf, doc_len):
     k1 = 2
@@ -36,18 +36,18 @@ def generate_user_tag_info(personality_path, hobby_path, user_count=260, seed=42
     """
     rng = random.Random(seed)
 
-    personality_columns = ["user_id", "score"] + list(personal_tag_list)
+    personality_columns = ["user_id", "score"] + list(personality_tag_list)
     hobby_columns = ["user_id"] + list(hobby_tag_list)
 
     personality_rows = []
     hobby_rows = []
     for uid in range(1, user_count + 1):
-        personal_selected = generate_tag_list(personal_tag_list, 10, rng)
+        personal_selected = generate_tag_list(personality_tag_list, 10, rng)
         hobby_selected = generate_tag_list(hobby_tag_list, 5, rng)
         bm_score = calculate_bm25_score(1, len(personal_selected))
 
         p_row = {"user_id": uid, "score": round(bm_score, 6)}
-        for tag in personal_tag_list:
+        for tag in personality_tag_list:
             p_row[tag] = 1 if tag in personal_selected else 0
         personality_rows.append(p_row)
 

@@ -3,7 +3,7 @@
 
 import os
 
-from base_utils import get_abs_path, personal_tag_list, hobby_tag_list
+from base_utils import get_abs_path, personality_tag_list, hobby_tag_list
 from utils.db_utils import load_csv_to_db, execute_sql
 from utils.init_utils.create_table import init_create_table
 from utils.init_utils.generate_user import generate_user_profile
@@ -24,7 +24,7 @@ if not os.path.exists(personality_path) or not os.path.exists(hobby_path):
     generate_user_tag_info(personality_path, hobby_path)
 
     execute_sql("delete from user_tag_personality")
-    personality_columns = ["user_id", "score"] + list(personal_tag_list)
+    personality_columns = ["user_id", "score"] + list(personality_tag_list)
     load_csv_to_db(personality_path, "user_tag_personality",
                    len(personality_columns), personality_columns)
 

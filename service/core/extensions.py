@@ -6,7 +6,7 @@ from werkzeug.exceptions import HTTPException
 from botocore.exceptions import ClientError, BotoCoreError
 
 import base_utils
-from base_utils import personal_tag_list, hobby_tag_list
+from base_utils import personality_tag_list, hobby_tag_list
 from utils.db_utils import execute_sql, insert_data_by_sql, get_conn
 from utils.response import ok, fail
 from core.wechat import wechat_bp
@@ -276,7 +276,7 @@ def get_user_tag():
     h_rows = execute_sql("select * from user_tag_hobby where user_id = ?", (user_id,))
     return ok({
         "personality": _tag_names_from_row(p_rows[0] if p_rows else None,
-                                           personal_tag_list, table_columns['user_tag_personality']),
+                                           personality_tag_list, table_columns['user_tag_personality']),
         "hobby": _tag_names_from_row(h_rows[0] if h_rows else None,
                                      hobby_tag_list, table_columns['user_tag_hobby']),
         "score": p_rows[0]["score"] if p_rows else None,
@@ -293,7 +293,7 @@ def set_user_tag():
     if not isinstance(personality, list) or not isinstance(hobby, list):
         return fail("personality 和 hobby 必须是数组", 400, 400)
 
-    personality = [t for t in personality if t in personal_tag_list]
+    personality = [t for t in personality if t in personality_tag_list]
     hobby = [t for t in hobby if t in hobby_tag_list]
     # 数量上限：性格最多 10 个，爱好最多 8 个
     if len(personality) > 10:

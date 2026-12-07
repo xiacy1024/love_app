@@ -1,6 +1,6 @@
 
 from utils.db_utils import execute_sql
-from base_utils import personal_tag_list, hobby_tag_list
+from base_utils import personality_tag_list, hobby_tag_list
 from smart_chat_agent.base import *
 from pydantic import BaseModel, Field
 import json
@@ -81,7 +81,8 @@ def get_recommendation_by_preference(target_gender: int, user_preference: dict):
 
         target_personality_res = []
         if os.getenv("SMART_CHAT_ENABLED", False):
-            target_personality_res = get_preference_tag_from_llm(user_preference["personality_preference"], personal_tag_list)
+            target_personality_res = get_preference_tag_from_llm(
+                user_preference["personality_preference"], personality_tag_list)
         dim_tag_score_dic = get_dim_tag_score_dic(personality_prefered_list, personality_not_prefered_list)
         similar_tag_list = get_similar_tags(personality_prefered_list, target_personality_res)
         personality_score_stmt = get_personality_score_stmt(dim_tag_score_dic, similar_tag_list, target_personality_res)

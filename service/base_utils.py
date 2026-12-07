@@ -11,7 +11,7 @@ def get_abs_path(path):
     base_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.join(base_dir, path)
 
-personal_tag_list = [
+personality_tag_list = [
     "阳光乐观","外向开朗","直接坦率",
     "圈子简单","比较慢热","微社恐","宅家",
     "善于规划","事业心强","说走就走","独立性强",

@@ -3,7 +3,7 @@ import sqlite3
 from contextlib import closing
 
 import base_utils
-from base_utils import get_abs_path, DB_PATH, personal_tag_list, hobby_tag_list
+from base_utils import get_abs_path, DB_PATH, personality_tag_list, hobby_tag_list
 
 # 允许 load_csv_to_db 写入的表；表名/列名不能参数化，用白名单约束
 ALLOWED_TABLES = {

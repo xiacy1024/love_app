@@ -1,8 +1,8 @@
 
-from utils.db_utils import execute_sql, personal_tag_list, hobby_tag_list
+from utils.db_utils import execute_sql, personality_tag_list, hobby_tag_list
 
 # 标签列名来自 base_utils 标签池，用白名单校验（含中文），防止拼接注入
-_TAG_WHITELIST = set(personal_tag_list) | set(hobby_tag_list)
+_TAG_WHITELIST = set(personality_tag_list) | set(hobby_tag_list)
 
 
 def _safe_column(name):
@@ -119,7 +119,7 @@ def init_create_table():
     execute_sql(create_tab_personality_sql)
     personality_column_info = execute_sql("PRAGMA table_info(user_tag_personality)")
     personality_column_list = [ row[1] for row in personality_column_info]
-    for tag in personal_tag_list:
+    for tag in personality_tag_list:
         if tag in personality_column_list:
             continue
         execute_sql(f""" ALTER TABLE user_tag_personality ADD COLUMN {_safe_column(tag)} integer """)

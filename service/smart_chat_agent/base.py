@@ -23,10 +23,10 @@ def get_sbert_emb():
     sbert_model = SentenceTransformer('../../../work/models/shibing624/text2vec-base-chinese')
     # sbert_model = SentenceTransformer('shibing624/text2vec-base-chinese')
 
-    from base_utils import personal_tag_list
+    from base_utils import personality_tag_list
 
     personality_tag_embed_dic = {}
-    for tag in personal_tag_list:
+    for tag in personality_tag_list:
         personality_tag_embed_dic[tag] = sbert_model.encode([tag])
 
     return personality_tag_embed_dic, sbert_model

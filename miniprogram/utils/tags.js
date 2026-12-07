@@ -1,5 +1,5 @@
 // 标签池：与后端 base_utils.py 保持一致
-// 性格标签 personal_tag_list（39 个）
+// 性格标签 personality_tag_list（39 个）
 const PERSONALITY_TAGS = [
     '阳光乐观', '外向开朗', '直接坦率',
     '圈子简单', '比较慢热', '微社恐', '宅家',
