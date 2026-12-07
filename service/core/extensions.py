@@ -10,9 +10,9 @@ from base_utils import personal_tag_list, hobby_tag_list
 from utils.db_utils import execute_sql, insert_data_by_sql, get_conn
 from utils.response import ok, fail
 from core.wechat import wechat_bp
-from core.smart_chat import smart_chat_bp
 import json
 import datetime
+import os
 
 from utils.redis_utils import redis_publish
 from utils.upload_utils import s3
@@ -335,5 +335,7 @@ def set_user_tag():
 
 
 app.register_blueprint(wechat_bp)
-app.register_blueprint(smart_chat_bp)
+if os.getenv("SMART_CHAT_ENABLED", False):
+    from core.smart_chat import smart_chat_bp
+    app.register_blueprint(smart_chat_bp)
 

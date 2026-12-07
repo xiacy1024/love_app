@@ -13,6 +13,7 @@ const ENDPOINTS = {
     smartChat: '/smart_chat/chat',
     sendMessage: '/send_message',
     smartChatPreference: '/smart_chat/chat_preference',
+    smartChatRecommendation: '/smart_chat/get_recommendation',
     setRead: '/set_read',
     userTag: '/user_tag'
 };
@@ -83,20 +84,18 @@ function requestJson(path, method, data) {
     });
 }
 
+function getTargetGender(){ 
+  return 3 - (wx.getStorageSync(PROFILE_KEY) || {}).gender
+}
+
 module.exports = {
 
-    getRecommendations: function (gender) {
-        // 男=1，女=2；未传时默认按男处理，保证 URL 始终带 gender 参数
-        const value = gender === 2 ? 2 : 1;
-        return requestJson(ENDPOINTS.recommend + '?gender=' + value, 'GET');
-    },
-
-    // 喜欢列表：GET，参数 user_id 取自 wx.getStorageSync("profile").user_id
+    // 心动列表
     getLikes: function (userId) {
         return requestJson(ENDPOINTS.like + '?user_id=' + userId, 'GET');
     },
 
-    // 历史对话：传 targetId 查两人对话；不传则查该用户所有对话记录
+    // 消息列表：传 targetId 查两人对话；不传则查该用户所有对话记录
     getChatHistory: function (userId, targetId) {
         let path = ENDPOINTS.chatHistory + '?user_id=' + userId;
         if (targetId !== undefined && targetId !== null && targetId !== '') {
@@ -121,8 +120,7 @@ module.exports = {
         });
     },
 
-
-
+    // 发送消息
     sendMessage: function (senderId, receiverId, content) {
         return requestJson(ENDPOINTS.sendMessage, 'POST', {
             sender_id: senderId,
@@ -217,4 +215,10 @@ module.exports = {
           'user_preference': userPreference
         });
     },
+    smartChatRecommendation: function (userPreference){
+        return requestJson(ENDPOINTS.smartChatRecommendation, 'POST', {
+            'target_gender': getTargetGender(), 
+            'user_preference': userPreference
+        });
+    }
 };

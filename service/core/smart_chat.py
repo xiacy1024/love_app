@@ -32,3 +32,9 @@ def chat_ans():
 @smart_chat_bp.route('/get_recommendation', methods=['POST'])
 def get_recommendation():
     body = request.get_json(silent=True) or {}
+    recommend_rows = get_recommendation_by_preference(
+        target_gender= body.get("target_gender", 0),
+        user_preference = body.get("user_preference", {}),
+    )
+    recommend_result = [dict(row) for row in recommend_rows]
+    return ok(recommend_result)

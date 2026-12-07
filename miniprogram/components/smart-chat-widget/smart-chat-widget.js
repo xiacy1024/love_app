@@ -207,7 +207,7 @@ Component({
         loadRecommendations: function () {
             const self = this;
             this.setData({ recommendLoading: true, recommendError: '' });
-            api.getRecommendations(2).then(function (list) {
+            api.smartChatRecommendation(this.data.userPreference).then(function (list) {
                 const rawList = Array.isArray(list) ? list : (list && Array.isArray(list.data) ? list.data : []);
                 self.setData({
                     recommendLoading: false,
