@@ -24,6 +24,11 @@
                     </view>
                 </view>
                 <view class="smart-head-actions">
+                    <view class="preference-btn {{preferenceView.available ? '' : 'preference-btn-disabled'}}"
+                        catchtap="openPreferences">
+                        <text class="preference-heart">♡</text>
+                        <text>我的偏好</text>
+                    </view>
                     <view class="find-partner-btn" catchtap="openRecommendations">
                         <text class="find-partner-heart">♥</text>
                         <text>遇见TA</text>
@@ -80,6 +85,29 @@
                 </view>
             </scroll-view>
             <view wx:if="{{recommendError}}" class="rec-retry" catchtap="retryRecommendations">再试一次</view>
+        </view>
+    </view>
+
+    <!-- 已知偏好弹窗 -->
+    <view wx:if="{{preferenceOpen}}" class="pref-mask" catchtap="closePreferences">
+        <view class="pref-panel" catchtap="noop">
+            <view class="pref-head">
+                <view class="pref-head-copy">
+                    <text class="pref-title">我的心动偏好</text>
+                    <text class="pref-subtitle">聊天里提到的，我都帮你记下来了</text>
+                </view>
+                <text class="pref-close" catchtap="closePreferences">×</text>
+            </view>
+            <scroll-view scroll-y class="pref-scroll">
+                <view class="pref-section" wx:for="{{preferenceView.sections}}" wx:key="title">
+                    <text class="pref-section-title">{{item.title}}</text>
+                    <view wx:if="{{item.type === 'tags'}}" class="pref-tags">
+                        <text class="pref-tag" wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this">{{tag}}</text>
+                    </view>
+                    <text wx:else class="pref-text">{{item.text}}</text>
+                </view>
+            </scroll-view>
+            <view class="pref-foot" catchtap="closePreferences">知道了</view>
         </view>
     </view>
 </view>

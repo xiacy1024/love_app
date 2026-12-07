@@ -34,7 +34,7 @@ def get_emb_sim(description, target_personality_res = None):
     output_list = [ item[0] for item in sim_tag_items[:5] if item[1]>0.55]
     if target_personality_res:
         print("用户性格描述：%s" % description)
-        print("api返回结果：%s" % ",".join(target_personality_res))
+        print("api返回结果：%s" % ",".join(list(target_personality_res)))
         print("embedding比对结果：%s" % ",".join(output_list))
         if target_personality_res:
             dcg = sum([sim_tag_dic[tag] for tag in target_personality_res]).numpy().tolist()[0][0]
@@ -52,7 +52,7 @@ def get_similar_tags(preference_list, target_personality_res = None):
 
 def get_personality_score_stmt(dim_tag_score_dic, similar_tag_list):
     dim_score_stmt = ("(" + "+".join(
-        [ f"p_tag.{tag_key}_score * dim_tag_score_dic[tag_key]" for tag_key in dim_tag_score_dic.keys() ])
+        [ f"p_tag.{tag_key} * {dim_tag_score_dic[tag_key]}" for tag_key in dim_tag_score_dic.keys() ])
                       + ")")
-    similar_score_stmt = "(" + "+".join([f"p_tag.{tag_key}_score" for tag_key in similar_tag_list]) + ")"
+    similar_score_stmt = "(" + "+".join([f"p_tag.{tag_key}" for tag_key in similar_tag_list]) + ")"
     return f"{dim_score_stmt}*{PERSONALITY_DIM_WEIGHT} + {similar_score_stmt}*{PERSONALITY_TAG_SIMILARITY_WEIGHT}"

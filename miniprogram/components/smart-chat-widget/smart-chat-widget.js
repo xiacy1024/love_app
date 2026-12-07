@@ -24,6 +24,45 @@ function avatarColor(id) {
     return AVATAR_COLORS[Math.abs(n) % AVATAR_COLORS.length];
 }
 
+function prefText(value) {
+    if (value === null || value === undefined) return '';
+    if (Array.isArray(value)) {
+        return value.map(prefText).filter(function (text) { return !!text; }).join('、');
+    }
+    if (typeof value === 'object') {
+        return Object.keys(value).map(function (key) {
+            return key + '：' + prefText(value[key]);
+        }).filter(function (text) { return !!text; }).join('，');
+    }
+    return String(value).trim();
+}
+
+// 把接口返回的偏好整理成弹窗可直接渲染的结构，并判断是否存在可用偏好
+function buildPreferenceView(pref) {
+    const fields = [
+        { key: 'personality_prefered', title: '喜欢的性格', type: 'tags' },
+        { key: 'personality_not_prefered', title: '不喜欢的性格', type: 'tags' },
+        { key: 'hobby_prefered', title: '兴趣爱好', type: 'tags' },
+        { key: 'age', title: '年龄范围', type: 'text' },
+        { key: 'education', title: '学历期望', type: 'text' },
+        { key: 'income', title: '收入期望', type: 'text' }
+    ];
+    const sections = [];
+    if (pref && typeof pref === 'object' && !Array.isArray(pref)) {
+        fields.forEach(function (field) {
+            if (field.type === 'tags') {
+                const raw = pref[field.key];
+                const tags = (Array.isArray(raw) ? raw : []).map(prefText).filter(function (text) { return !!text; });
+                if (tags.length) sections.push({ title: field.title, type: field.type, tags: tags, text: '' });
+            } else {
+                const text = prefText(pref[field.key]);
+                if (text) sections.push({ title: field.title, type: field.type, tags: [], text: text });
+            }
+        });
+    }
+    return { available: sections.length > 0, sections: sections };
+}
+
 
 function fullAvatarUrl(image) {
     if (!image) return '';
@@ -64,6 +103,8 @@ Component({
         visible: SMART_CHAT_ENABLED,
         brand: BRAND,
         userPreference: {},
+        preferenceView: buildPreferenceView(null),
+        preferenceOpen: false,
         smartChatOpen: false,
         smartMessages: [],
         smartDialogueReady: false,
@@ -127,7 +168,19 @@ Component({
         },
 
         closeSmartChat: function () {
-            this.setData({ smartChatOpen: false, recommendOpen: false });
+            this.setData({ smartChatOpen: false, recommendOpen: false, preferenceOpen: false });
+        },
+
+        openPreferences: function () {
+            if (!this.data.preferenceView.available) {
+                wx.showToast({ title: '多聊几句，我就能记住你的偏好了', icon: 'none' });
+                return;
+            }
+            this.setData({ preferenceOpen: true });
+        },
+
+        closePreferences: function () {
+            this.setData({ preferenceOpen: false });
         },
 
         onSmartInput: function (event) {
@@ -141,7 +194,10 @@ Component({
                 smartInput: '',
                 smartSending: false,
                 smartScrollTo: '',
-                smartDialogueReady: false
+                smartDialogueReady: false,
+                userPreference: {},
+                preferenceView: buildPreferenceView(null),
+                preferenceOpen: false
             });
         },
 
@@ -177,7 +233,7 @@ Component({
             }).slice(-20);
             const userPreference = this.data.userPreference || {};
             api.smartChatPreference(smartHistoryList.slice(-2), userPreference).then(function(data){
-                self.setData({ userPreference: data });
+                self.setData({ userPreference: data, preferenceView: buildPreferenceView(data) });
             }).catch(function () {});
             api.smartChat(smartHistoryList, userPreference).then(function (data) {
                 self.appendSmartMessage(data, false);

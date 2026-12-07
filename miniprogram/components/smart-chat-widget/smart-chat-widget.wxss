@@ -149,6 +149,49 @@
     align-items: center;
 }
 
+/* 我的偏好：遇见TA 旁的次要行动点，用描边胶囊与实心主按钮区分层级 */
+.preference-btn {
+    box-sizing: border-box;
+    display: flex;
+    margin-right: 14rpx;
+    padding: 12rpx 20rpx;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx solid #f0b8c6;
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.76);
+    color: #d95270;
+    font-size: 22rpx;
+    font-weight: 600;
+    box-shadow: 0 6rpx 14rpx rgba(217, 82, 112, 0.14);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.preference-btn:active {
+    transform: scale(0.96);
+    background: #fff0f4;
+}
+
+.preference-heart {
+    margin-right: 8rpx;
+    color: #d95270;
+    font-size: 22rpx;
+    line-height: 1;
+}
+
+.preference-btn-disabled,
+.preference-btn-disabled:active {
+    transform: none;
+    border-color: #e6dee2;
+    background: #f3eff1;
+    color: #b3a8ad;
+    box-shadow: none;
+}
+
+.preference-btn-disabled .preference-heart {
+    color: #b3a8ad;
+}
+
 /* 遇见TA：与品牌爱心头像同源的玫瑰渐变胶囊，作为弹窗顶部的心动行动点 */
 .find-partner-btn {
     box-sizing: border-box;
@@ -433,4 +476,123 @@
     background: #e05a73;
     color: #ffffff;
     font-size: 24rpx;
+}
+
+/* 已知偏好弹窗：与推荐弹窗同一套浅粉版式 */
+.pref-mask {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 130;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(40, 18, 25, 0.5);
+}
+
+.pref-panel {
+    box-sizing: border-box;
+    display: flex;
+    width: 88%;
+    max-height: 78vh;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 32rpx;
+    background: #fffafb;
+    box-shadow: 0 24rpx 60rpx rgba(70, 30, 45, 0.22);
+}
+
+.pref-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28rpx;
+    border-bottom: 2rpx solid #f5d9e1;
+    background: linear-gradient(150deg, #fff3f6 0%, #ffe6ee 100%);
+}
+
+.pref-head-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+}
+
+.pref-title {
+    color: #2b2b33;
+    font-size: 32rpx;
+    font-weight: 700;
+}
+
+.pref-subtitle {
+    margin-top: 6rpx;
+    color: #a87f8b;
+    font-size: 21rpx;
+}
+
+.pref-close {
+    margin-left: 16rpx;
+    color: #b3a8ad;
+    font-size: 44rpx;
+    line-height: 1;
+}
+
+.pref-scroll {
+    box-sizing: border-box;
+    max-height: 52vh;
+    padding: 24rpx 28rpx 8rpx;
+}
+
+.pref-section {
+    margin-bottom: 24rpx;
+}
+
+.pref-section-title {
+    display: block;
+    margin-bottom: 14rpx;
+    color: #a87f8b;
+    font-size: 22rpx;
+}
+
+.pref-tags {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.pref-tag {
+    margin: 0 12rpx 12rpx 0;
+    padding: 10rpx 22rpx;
+    border: 2rpx solid #f7d2dc;
+    border-radius: 28rpx;
+    background: #fff0f4;
+    color: #d95270;
+    font-size: 24rpx;
+}
+
+.pref-text {
+    display: block;
+    padding: 18rpx 24rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+    color: #334155;
+    font-size: 26rpx;
+    line-height: 1.6;
+    box-shadow: 0 6rpx 18rpx rgba(90, 50, 65, 0.07);
+}
+
+.pref-foot {
+    margin: 8rpx 28rpx 28rpx;
+    padding: 18rpx 0;
+    border-radius: 40rpx;
+    background: linear-gradient(135deg, #f07e93 0%, #d95270 100%);
+    color: #ffffff;
+    font-size: 26rpx;
+    font-weight: 600;
+    text-align: center;
+    box-shadow: 0 8rpx 18rpx rgba(217, 82, 112, 0.24);
+}
+
+.pref-foot:active {
+    opacity: 0.88;
 }

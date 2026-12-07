@@ -36,6 +36,6 @@ personality_tag_embed_dic, sbert_model = get_sbert_emb()
 def get_emb_sim_dic(desc):
     desc_embedding = sbert_model.encode([desc])
     emb_sim_dic =  { key: util.cos_sim(desc_embedding, personality_tag_embed_dic[key])
-                     for key in desc_embedding.keys()}
+                     for key in personality_tag_embed_dic.keys()}
     return emb_sim_dic
 
