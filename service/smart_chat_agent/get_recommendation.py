@@ -81,7 +81,7 @@ def get_recommendation_by_preference(target_gender: int, user_preference: dict):
         personality_not_prefered_list = user_preference.get("personality_not_prefered", [])
 
         target_personality_res = []
-        if os.getenv("SMART_CHAT_ENABLED", False):
+        if os.getenv("SMART_CHAT_PERSONALITY_CHECK", False):
             target_personality_res = get_preference_tag_from_llm(
                 user_preference["personality_prefered"], personality_tag_list).model_dump().get("target_tag_list", [])
         dim_tag_score_dic = get_dim_tag_score_dic(personality_prefered_list, personality_not_prefered_list)
